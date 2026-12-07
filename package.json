@@ -1,0 +1,27 @@
+{
+  "name": "cg-concordium-trusted-agent",
+  "version": "1.0.0",
+  "private": false,
+  "license": "MIT",
+  "type": "module",
+  "description": "CG Research Evidence Agent — Concordium Trusted Agents identity, x402 micropayments & EU AI Act audit layer",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc",
+    "test": "vitest run",
+    "start": "tsx src/server.ts",
+    "concordium:card": "tsx src/cli.ts card",
+    "concordium:check": "tsx src/cli.ts check",
+    "concordium:register-payload": "tsx src/cli.ts register-payload"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.7.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.12",
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3",
+    "vitest": "^2.1.8"
+  }
+}
