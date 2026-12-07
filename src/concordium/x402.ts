@@ -147,6 +147,55 @@ export async function handleX402EvidenceRequest(
       },
     };
   }
+  // Strict on-chain verification: outcome, recipient, sender, amount.
+  if (typeof txStatus.outcome === "string" && txStatus.outcome !== "success") {
+    return {
+      status: 402,
+      body: { error: "payment_failed", outcome: txStatus.outcome },
+    };
+  }
+  if (
+    typeof txStatus.to === "string" &&
+    cfg.concordiumOwnerAccount &&
+    txStatus.to !== cfg.concordiumOwnerAccount
+  ) {
+    return {
+      status: 402,
+      body: {
+        error: "payment_wrong_recipient",
+        expected: cfg.concordiumOwnerAccount,
+        actual: txStatus.to,
+      },
+    };
+  }
+  if (
+    typeof txStatus.sender === "string" &&
+    txStatus.sender !== payload.payerAccount
+  ) {
+    return {
+      status: 402,
+      body: {
+        error: "payment_sender_mismatch",
+        expected: payload.payerAccount,
+        actual: txStatus.sender,
+      },
+    };
+  }
+  if (
+    typeof txStatus.amount === "string" ||
+    typeof txStatus.amount === "number"
+  ) {
+    if (BigInt(txStatus.amount) < BigInt(cfg.concordiumX402PriceMicroCcd)) {
+      return {
+        status: 402,
+        body: {
+          error: "payment_insufficient_amount",
+          requiredMicroCcd: cfg.concordiumX402PriceMicroCcd,
+          actualMicroCcd: String(txStatus.amount),
+        },
+      };
+    }
+  }
 
   // Optional caller badge check (agent-to-agent trust).
   let callerBadgeVerified = false;
@@ -176,6 +225,7 @@ export async function handleX402EvidenceRequest(
   }
 
   const verifiedAt = new Date().toISOString();
+  const explorerUrl = `https://ccdexplorer.io/${cfg.concordiumNetwork}/transaction/${payload.txHash}`;
   appendAuditEvent(db, {
     externalKey: `x402_tx:${payload.txHash}`,
     eventType: "x402_payment_verified",
@@ -186,6 +236,7 @@ export async function handleX402EvidenceRequest(
       payerAccount: payload.payerAccount,
       payerBadge: payload.payerBadge ?? null,
       amountMicroCcd: cfg.concordiumX402PriceMicroCcd,
+      explorerUrl,
     },
   });
 
@@ -199,6 +250,7 @@ export async function handleX402EvidenceRequest(
         network: `concordium:${cfg.concordiumNetwork}`,
         verifiedAt,
         callerBadgeVerified,
+        explorerUrl,
       },
       agent: {
         name: AGENT_NAME,

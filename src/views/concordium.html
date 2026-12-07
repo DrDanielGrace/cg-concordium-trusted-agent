@@ -71,19 +71,34 @@
   </div>
 
   <div class="card">
+    <div class="row"><span class="name">On-Chain Testnet Receipts</span><span class="tag">CCDExplorer</span></div>
+    <div class="kv">
+      <span class="k">CIS-8004 register</span><span class="v" id="rcRegister">Agent #1851 · loading…</span>
+      <span class="k">setAgentURI pin</span><span class="v" id="rcSetUri">Card hash pin · loading…</span>
+      <span class="k">Latest x402 payment</span><span class="v" id="rcX402">Pending live payment — click Pay 0.1 CCD below</span>
+      <span class="k">Latest audit anchor</span><span class="v" id="rcAnchor">Pending on-chain anchor — click Anchor Audit Root below</span>
+    </div>
+  </div>
+
+  <div class="card">
     <div class="row"><span class="name">Verify Any Concordium Badge / Account</span></div>
     <div class="muted">Paste a Concordium account address or badge token id to check it against the live Agent Registry.</div>
     <div class="row" style="margin-top:12px;justify-content:flex-start">
-      <input id="verifyInput" placeholder="Badge id or account address" spellcheck="false">
+      <input id="verifyInput" placeholder="JyP9V11Lg7nmAr7pd1FjR" spellcheck="false">
       <button class="cta" id="verifyBtn" style="margin-top:0">Verify →</button>
     </div>
+    <div id="policyOut" hidden style="margin-top:12px"></div>
     <pre id="verifyOut" hidden></pre>
   </div>
 
   <div class="card">
     <div class="row"><span class="name">x402 Payment Protocol</span><span class="tag">HTTP 402 · CCD micropayments</span></div>
-    <div class="muted">The <span style="font-family:monospace">/api/concordium/x402/evidence</span> endpoint gates verified intelligence behind a Concordium CCD micropayment. Hit it unauthenticated to see the live 402 challenge.</div>
-    <button class="cta amber" id="x402Btn">Test x402 Payment Protocol →</button>
+    <div class="muted">The <span style="font-family:monospace">/api/concordium/x402/evidence</span> endpoint gates verified intelligence behind a Concordium CCD micropayment. Inspect the live 402 challenge, then pay with Concordium Wallet for Web to unlock the evidence feed.</div>
+    <div class="row" style="justify-content:flex-start">
+      <button class="cta amber" id="x402Btn">1. Inspect HTTP 402 Challenge →</button>
+      <button class="cta" id="x402PayBtn">2. Pay 0.1 CCD (Testnet) &amp; Unlock Evidence →</button>
+      <button class="cta" id="x402ReplayBtn" hidden>Verify Recorded Testnet x402 Receipt →</button>
+    </div>
     <pre id="x402Out" hidden></pre>
   </div>
 
@@ -93,7 +108,10 @@
     <div class="kv">
       <span class="k">Total entries</span><span class="v" id="auditTotal">…</span>
       <span class="k">Latest chain hash</span><span class="v mono" id="auditHash">…</span>
+      <span class="k">Latest On-Chain Anchor</span><span class="v mono" id="auditAnchor">…</span>
     </div>
+    <button class="cta" id="anchorBtn">Anchor Audit Root On-Chain (Testnet Memo) →</button>
+    <pre id="anchorLog" hidden></pre>
     <table id="auditTable" hidden>
       <thead><tr><th>#</th><th>Event</th><th>Summary</th><th>Hash</th></tr></thead>
       <tbody id="auditBody"></tbody>
@@ -105,10 +123,22 @@
 <script>
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const show=(id,obj)=>{const el=document.getElementById(id);el.hidden=false;el.textContent=typeof obj==='string'?obj:JSON.stringify(obj,null,2);};
+let lastStatus=null;
+const ccdTx=h=>'https://ccdexplorer.io/testnet/transaction/'+h;
+const setLink=(id,hash,label)=>{const el=document.getElementById(id);if(!hash||!el)return;el.innerHTML='<a href="'+esc(ccdTx(hash))+'" target="_blank" rel="noopener">'+esc(label||String(hash).slice(0,16)+'…')+'</a>';};
+// Encode a short UTF-8 string as a CBOR text string for DataBlob memos.
+const cborMemo=(sdk,str)=>{
+  const bytes=new TextEncoder().encode(str);
+  const head=bytes.length<24?[0x60+bytes.length]:[0x78,bytes.length];
+  const out=new Uint8Array(head.length+bytes.length);
+  out.set(head);out.set(bytes,head.length);
+  return new sdk.DataBlob(out.buffer);
+};
 
 async function loadStatus(){
   try{
     const s=await (await fetch('/api/concordium/status')).json();
+    lastStatus=s;
     const b=document.getElementById('badgeStatus');
     const d=document.getElementById('badgeDetail');
     const pinWrap=document.getElementById('pinWrap');
@@ -142,6 +172,15 @@ async function loadStatus(){
     document.getElementById('cis8').textContent=c.cis8?('<'+c.cis8.index+','+c.cis8.subindex+'> '+s.network):'—';
     document.getElementById('explorer').innerHTML=s.explorerUrl?('<a href="'+esc(s.explorerUrl)+'" rel="noopener">'+esc(s.explorerUrl)+'</a>'):'—';
     document.getElementById('verifyUrl').innerHTML=s.verifyUrl?('<a href="'+esc(s.verifyUrl)+'" rel="noopener">'+esc(s.verifyUrl)+'</a>'):'—';
+    // On-Chain Testnet Receipts
+    const p=s.onChainProofs||{};
+    setLink('rcRegister',p.registerTxHash,'Agent #1851 · '+String(p.registerTxHash||'').slice(0,12)+'…');
+    setLink('rcSetUri',p.setAgentUriTxHash,'card hash · '+String(p.setAgentUriTxHash||'').slice(0,12)+'…');
+    if(s.latestX402Receipt&&s.latestX402Receipt.txHash)
+      setLink('rcX402',s.latestX402Receipt.txHash,String(s.latestX402Receipt.txHash).slice(0,16)+'…');
+    if(s.latestAuditAnchor&&s.latestAuditAnchor.txHash)
+      setLink('rcAnchor',s.latestAuditAnchor.txHash,'root '+String(s.latestAuditAnchor.anchoredRootHash||'').slice(0,12)+'…');
+    document.getElementById('x402ReplayBtn').hidden=!(s.latestX402Receipt&&s.latestX402Receipt.txHash);
   }catch(e){
     document.getElementById('badgeDetail').textContent='Failed to load status.';
   }
@@ -155,6 +194,12 @@ async function loadAudit(){
     else{b.className='badge bad';b.textContent='Broken @ #'+(a.brokenAtId??'?');}
     document.getElementById('auditTotal').textContent=a.totalEntries??0;
     document.getElementById('auditHash').textContent=a.latestHash||'—';
+    const an=document.getElementById('auditAnchor');
+    const la=a.latestAnchor;
+    if(la&&la.payload&&la.payload.txHash){
+      const href=la.payload.explorerUrl||ccdTx(la.payload.txHash);
+      an.innerHTML='<a href="'+esc(href)+'" target="_blank" rel="noopener">'+esc(String(la.payload.anchoredRootHash||'').slice(0,16))+'… ↗</a>';
+    }else an.textContent='Not anchored on-chain yet';
     const t=document.getElementById('auditTable'),tb=document.getElementById('auditBody');
     if(a.entries&&a.entries.length){
       t.hidden=false;
@@ -164,9 +209,18 @@ async function loadAudit(){
 }
 
 document.getElementById('verifyBtn').addEventListener('click',async()=>{
-  const id=document.getElementById('verifyInput').value.trim();
+  const id=document.getElementById('verifyInput').value.trim()||document.getElementById('verifyInput').placeholder;
   if(!id)return;
-  try{show('verifyOut',await (await fetch('/api/concordium/verify-badge?id='+encodeURIComponent(id))).json());}
+  const po=document.getElementById('policyOut');po.hidden=true;
+  try{
+    const v=await (await fetch('/api/concordium/verify-badge?id='+encodeURIComponent(id))).json();
+    if(v.policy&&v.policy.decision){
+      const cls=v.policy.decision==='ALLOW'?'live':v.policy.decision==='REVIEW'?'planned':'bad';
+      po.hidden=false;
+      po.innerHTML='<span class="badge '+cls+'">Counterparty Guard · '+esc(v.policy.decision)+'</span> <span class="muted">'+esc((v.policy.reasons||[]).join(' · '))+'</span>';
+    }
+    show('verifyOut',v);
+  }
   catch(e){show('verifyOut','Request failed: '+e);}
 });
 
@@ -178,30 +232,36 @@ const detectProvider=(ms=3000)=>new Promise(res=>{
   window.addEventListener('concordium#initialized',()=>{clearTimeout(t);res(window.concordium);},{once:true});
 });
 
+// Shared wallet connect: detect extension, connect account, verify chain.
+const connectWallet=async()=>{
+  const provider=await detectProvider(3000);
+  if(!provider)throw new Error('Concordium Wallet extension not detected. Check Chrome extension site access (allow on all sites / hackathon.creativegrace.tech) and refresh.');
+  let account;
+  if(typeof provider.requestAccounts==='function'){
+    const accs=await provider.requestAccounts();
+    account=Array.isArray(accs)?accs[0]:accs;
+  }else{
+    account=await provider.connect();
+  }
+  if(!account)throw new Error('wallet did not return an account');
+  if(typeof provider.getSelectedChain==='function'){
+    const chain=await provider.getSelectedChain();
+    const genesis=typeof chain==='string'?chain:(chain&&(chain.genesisHash||chain.genesis_hash||chain.id))||'';
+    if(genesis&&!/^4221332d34e1694168c2a0c0b3fd0f27|^9dd9ca4d19e9393877d2c44b70f89acb/.test(String(genesis)))
+      throw new Error('wallet is on an unknown chain — switch to Concordium testnet');
+  }
+  return {provider,account};
+};
+
 document.getElementById('pinBtn').addEventListener('click',async()=>{
   const log=document.getElementById('pinLog');log.hidden=false;log.textContent='';
-  const provider=await detectProvider(3000);
-  if(!provider){pinLog('Concordium Wallet extension not detected. Check Chrome extension site access (allow on all sites / hackathon.creativegrace.tech) and refresh.');return;}
   try{
     pinLog('Connecting Concordium Wallet for Web…');
-    let account;
-    if(typeof provider.requestAccounts==='function'){
-      const accs=await provider.requestAccounts();
-      account=Array.isArray(accs)?accs[0]:accs;
-    }else{
-      account=await provider.connect();
-    }
-    if(!account)throw new Error('wallet did not return an account');
+    const {provider,account}=await connectWallet();
 
     const data=await (await fetch('/api/concordium/pin-payload')).json();
     if(!data.ok)throw new Error(data.message||data.error||'pin-payload failed');
 
-    if(typeof provider.getSelectedChain==='function'){
-      const chain=await provider.getSelectedChain();
-      const genesis=typeof chain==='string'?chain:(chain&&(chain.genesisHash||chain.genesis_hash||chain.id))||'';
-      const okChain=/^4221332d34e1694168c2a0c0b3fd0f27|^9dd9ca4d19e9393877d2c44b70f89acb/.test(String(genesis));
-      if(genesis&&!okChain)throw new Error('wallet is on an unknown chain — switch to Concordium testnet');
-    }
     if(data.ownerAccount&&String(account).toLowerCase()!==String(data.ownerAccount).toLowerCase()){
       throw new Error('connected account does not match agent owner '+data.ownerAccount);
     }
@@ -254,6 +314,98 @@ document.getElementById('x402Btn').addEventListener('click',async()=>{
     const body=await r.json();
     show('x402Out','HTTP '+r.status+' '+r.statusText+'\n\n'+JSON.stringify(body,null,2));
   }catch(e){show('x402Out','Request failed: '+e);}
+});
+
+document.getElementById('x402PayBtn').addEventListener('click',async()=>{
+  const log=document.getElementById('x402Out');log.hidden=false;log.textContent='';
+  const xLog=m=>log.appendChild(document.createTextNode((log.childNodes.length?'\n':'')+m));
+  try{
+    xLog('Connecting wallet…');
+    const {provider,account}=await connectWallet();
+    const ch=await (await fetch('/api/concordium/x402/evidence')).json();
+    const req=ch.paymentRequirements||{};
+    if(!req.payTo)throw new Error('no payment requirements returned');
+    xLog('Sending '+(Number(req.amountMicroCcd)/1e6)+' CCD to '+req.payTo+'…');
+    const sdk=await import('https://esm.sh/@concordium/web-sdk@12.0.2');
+    const memo=cborMemo(sdk,'x402:cg-research:'+(req.agentBadge||'agent')+':'+Date.now());
+    const tx=await provider.sendTransaction(account,sdk.AccountTransactionType.TransferWithMemo,{
+      amount:sdk.CcdAmount.fromMicroCcd(BigInt(req.amountMicroCcd)),
+      toAddress:sdk.AccountAddress.fromBase58(req.payTo),
+      memo,
+    });
+    xLog('Payment submitted: '+tx);
+    const link=document.createElement('a');link.href=ccdTx(tx);link.target='_blank';link.rel='noopener';link.textContent='View on CCDExplorer ↗';
+    log.appendChild(document.createTextNode('\n'));log.appendChild(link);
+    const header=btoa(JSON.stringify({txHash:tx,payerAccount:account,payerBadge:req.agentBadge||undefined}));
+    xLog('Waiting for on-chain finalization…');
+    for(let i=0;i<25;i++){
+      await new Promise(r=>setTimeout(r,3000));
+      const r=await fetch('/api/concordium/x402/evidence',{headers:{'X-PAYMENT':header}});
+      const body=await r.json();
+      if(r.status===200){
+        xLog('\nHTTP 200 OK — evidence unlocked:\n'+JSON.stringify(body,null,2));
+        loadStatus();loadAudit();return;
+      }
+      if(body.error!=='payment_not_finalized'&&body.error!=='payment_verification_failed'){
+        xLog('Verification error ('+r.status+'): '+(body.error||JSON.stringify(body)));
+        return;
+      }
+    }
+    xLog('Still pending — the tx may need more time to finalize.');
+  }catch(e){xLog('Error: '+(e&&e.message?e.message:e));}
+});
+
+document.getElementById('x402ReplayBtn').addEventListener('click',async()=>{
+  const r=lastStatus&&lastStatus.latestX402Receipt;
+  if(!r||!r.txHash){show('x402Out','No recorded x402 receipt yet.');return;}
+  try{
+    const header=btoa(JSON.stringify({txHash:r.txHash,payerAccount:r.payerAccount,payerBadge:r.payerBadge||undefined}));
+    const res=await fetch('/api/concordium/x402/evidence',{headers:{'X-PAYMENT':header}});
+    const body=await res.json();
+    show('x402Out','Replaying recorded receipt '+r.txHash+'\n\nHTTP '+res.status+' '+res.statusText+'\n\n'+JSON.stringify(body,null,2));
+  }catch(e){show('x402Out','Request failed: '+e);}
+});
+
+document.getElementById('anchorBtn').addEventListener('click',async()=>{
+  const log=document.getElementById('anchorLog');log.hidden=false;log.textContent='';
+  const aLog=m=>log.appendChild(document.createTextNode((log.childNodes.length?'\n':'')+m));
+  try{
+    aLog('Connecting wallet…');
+    const {provider,account}=await connectWallet();
+    const audit=await (await fetch('/api/concordium/audit')).json();
+    if(!audit.latestHash)throw new Error('no audit entries yet — nothing to anchor');
+    const sdk=await import('https://esm.sh/@concordium/web-sdk@12.0.2');
+    const memo=cborMemo(sdk,'cg-eu-ai-act:root:'+audit.latestHash.slice(0,32)+':n='+(audit.totalEntries||0));
+    const to=(lastStatus&&lastStatus.ownerAccount)||account;
+    aLog('Anchoring audit root '+audit.latestHash.slice(0,16)+'… ('+(audit.totalEntries||0)+' entries) on-chain…');
+    const tx=await provider.sendTransaction(account,sdk.AccountTransactionType.TransferWithMemo,{
+      amount:sdk.CcdAmount.fromMicroCcd(1n),
+      toAddress:sdk.AccountAddress.fromBase58(to),
+      memo,
+    });
+    aLog('Anchor memo tx submitted: '+tx);
+    const link=document.createElement('a');link.href=ccdTx(tx);link.target='_blank';link.rel='noopener';link.textContent='View on CCDExplorer ↗';
+    log.appendChild(document.createTextNode('\n'));log.appendChild(link);
+    aLog('Waiting for on-chain finalization…');
+    for(let i=0;i<25;i++){
+      await new Promise(r=>setTimeout(r,3000));
+      const res=await fetch('/api/concordium/audit/anchor',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({txHash:tx,rootHash:audit.latestHash,totalEntries:audit.totalEntries,anchoredBy:account}),
+      });
+      const body=await res.json();
+      if(res.status===200){
+        aLog('Anchor recorded — audit chain tip is now provable on-chain!');
+        loadStatus();loadAudit();return;
+      }
+      if(body.error!=='anchor_tx_not_finalized'&&body.error!=='anchor_verification_failed'){
+        aLog('Verification error ('+res.status+'): '+(body.error||JSON.stringify(body)));
+        return;
+      }
+    }
+    aLog('Still pending — the tx may need more time to finalize.');
+  }catch(e){aLog('Error: '+(e&&e.message?e.message:e));}
 });
 
 loadStatus();loadAudit();

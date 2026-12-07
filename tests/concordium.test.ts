@@ -21,10 +21,12 @@ import {
   appendAuditEvent,
   computeEntryHash,
   getAuditTrail,
+  getLatestAuditEventByType,
   openAuditDb,
   recordEvidenceVerdict,
   verifyAuditChain,
 } from "../src/concordium/auditTrail.js";
+import { evaluateCounterpartyPolicy } from "../src/concordium/policy.js";
 import {
   buildPaymentRequirements,
   handleX402EvidenceRequest,
@@ -636,6 +638,11 @@ describe("public HTTP surface", () => {
       expect(concCsp).toContain("'wasm-unsafe-eval'");
       expect(concCsp).toContain("chrome-extension:");
 
+      // wallet action buttons are wired into the page
+      for (const id of ["x402PayBtn", "x402ReplayBtn", "anchorBtn"]) {
+        expect(html).toContain(`id="${id}"`);
+      }
+
       // healthz
       expect((await fetch(`${base}/healthz`)).status).toBe(200);
 
@@ -717,6 +724,348 @@ describe("public HTTP surface", () => {
       expect(((await res.json()) as { error: string }).error).toBe(
         "badge_not_configured",
       );
+    } finally {
+      server.close();
+      db.close();
+    }
+  });
+});
+
+describe("strict x402 on-chain verification", () => {
+  const fullTx = (
+    cfg: ConcordiumConfig,
+    over: Record<string, unknown> = {},
+  ) => ({
+    status: "finalized",
+    outcome: "success",
+    to: cfg.concordiumOwnerAccount,
+    sender: PAYER,
+    amount: "100000",
+    ...over,
+  });
+  const pay = (
+    cfg: ConcordiumConfig,
+    db: Database.Database,
+    txStatus: Record<string, unknown>,
+  ) =>
+    handleX402EvidenceRequest({
+      reqHeader: xPaymentHeader({ txHash: TX, payerAccount: PAYER }),
+      cfg,
+      db,
+      mcpClient: mockMcp({ checkTxStatus: async () => txStatus }),
+      resourceUrl: "https://x.test/r",
+    });
+
+  it("402s with payment_failed on a non-success outcome", async () => {
+    const cfg = testCfg(tmpDir());
+    const db = openAuditDb(":memory:");
+    const r = await pay(cfg, db, fullTx(cfg, { outcome: "reject" }));
+    expect(r.status).toBe(402);
+    expect(r.body.error).toBe("payment_failed");
+    expect(r.body.outcome).toBe("reject");
+    db.close();
+  });
+
+  it("402s with payment_wrong_recipient when `to` is not the owner", async () => {
+    const cfg = testCfg(tmpDir());
+    const db = openAuditDb(":memory:");
+    const r = await pay(cfg, db, fullTx(cfg, { to: PAYER }));
+    expect(r.status).toBe(402);
+    expect(r.body.error).toBe("payment_wrong_recipient");
+    expect(r.body.expected).toBe(cfg.concordiumOwnerAccount);
+    expect(r.body.actual).toBe(PAYER);
+    db.close();
+  });
+
+  it("402s with payment_sender_mismatch when tx sender differs", async () => {
+    const cfg = testCfg(tmpDir());
+    const db = openAuditDb(":memory:");
+    const r = await pay(
+      cfg,
+      db,
+      fullTx(cfg, { sender: cfg.concordiumOwnerAccount }),
+    );
+    expect(r.status).toBe(402);
+    expect(r.body.error).toBe("payment_sender_mismatch");
+    db.close();
+  });
+
+  it("402s with payment_insufficient_amount on underpayment", async () => {
+    const cfg = testCfg(tmpDir());
+    const db = openAuditDb(":memory:");
+    const r = await pay(cfg, db, fullTx(cfg, { amount: "50000" }));
+    expect(r.status).toBe(402);
+    expect(r.body.error).toBe("payment_insufficient_amount");
+    expect(r.body.requiredMicroCcd).toBe("100000");
+    expect(r.body.actualMicroCcd).toBe("50000");
+    db.close();
+  });
+
+  it("200s with explorerUrl on a fully verified wallet-proxy tx", async () => {
+    const cfg = testCfg(tmpDir());
+    const db = openAuditDb(":memory:");
+    seedVerdict(db, "note");
+    const r = await pay(cfg, db, fullTx(cfg));
+    expect(r.status).toBe(200);
+    const body = r.body as { receipt: { explorerUrl: string } };
+    expect(body.receipt.explorerUrl).toBe(
+      `https://ccdexplorer.io/testnet/transaction/${TX}`,
+    );
+    db.close();
+  });
+});
+
+async function startConcordiumServer(
+  dir: string,
+  mcp: ConcordiumMcpClient,
+  memoryDb = false,
+) {
+  const cfg = testCfg(dir);
+  const db = openAuditDb(memoryDb ? ":memory:" : join(dir, "audit.sqlite"));
+  const server = createServerApp({ cfg, db, mcpClient: mcp, port: 0 });
+  await new Promise<void>((r) => server.once("listening", r));
+  const port = (server.address() as AddressInfo).port;
+  return { cfg, db, server, base: `http://127.0.0.1:${port}` };
+}
+
+const postAnchor = (base: string, body: unknown) =>
+  fetch(`${base}/api/concordium/audit/anchor`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+describe("audit root anchor endpoint", () => {
+  it("400s on invalid txHash / rootHash / anchoredBy", async () => {
+    const { server, base, db } = await startConcordiumServer(
+      tmpDir(),
+      mockMcp(),
+      true,
+    );
+    try {
+      let res = await postAnchor(base, {
+        txHash: "nope",
+        rootHash: "ab".repeat(32),
+        anchoredBy: PAYER,
+      });
+      expect(res.status).toBe(400);
+      expect(((await res.json()) as { error: string }).error).toBe(
+        "invalid_txHash",
+      );
+
+      res = await postAnchor(base, {
+        txHash: TX,
+        rootHash: "nope",
+        anchoredBy: PAYER,
+      });
+      expect(((await res.json()) as { error: string }).error).toBe(
+        "invalid_rootHash",
+      );
+
+      res = await postAnchor(base, {
+        txHash: TX,
+        rootHash: "ab".repeat(32),
+        anchoredBy: "!!!",
+      });
+      expect(((await res.json()) as { error: string }).error).toBe(
+        "invalid_anchoredBy",
+      );
+    } finally {
+      server.close();
+      db.close();
+    }
+  });
+
+  it("400s with unknown_audit_root when the hash is not in the chain", async () => {
+    const { server, base, db } = await startConcordiumServer(
+      tmpDir(),
+      mockMcp(),
+      true,
+    );
+    try {
+      const res = await postAnchor(base, {
+        txHash: TX,
+        rootHash: "cd".repeat(32),
+        anchoredBy: PAYER,
+      });
+      expect(res.status).toBe(400);
+      expect(((await res.json()) as { error: string }).error).toBe(
+        "unknown_audit_root",
+      );
+    } finally {
+      server.close();
+      db.close();
+    }
+  });
+
+  it("402s with anchor_tx_not_finalized while the tx is pending", async () => {
+    const { server, base, db } = await startConcordiumServer(
+      tmpDir(),
+      mockMcp({ checkTxStatus: async () => ({ status: "received" }) }),
+      true,
+    );
+    try {
+      const entry = appendAuditEvent(db, {
+        eventType: "sync",
+        summary: "seed root",
+        payload: {},
+      });
+      const res = await postAnchor(base, {
+        txHash: TX,
+        rootHash: entry.entryHash,
+        anchoredBy: PAYER,
+      });
+      expect(res.status).toBe(402);
+      expect(((await res.json()) as { error: string }).error).toBe(
+        "anchor_tx_not_finalized",
+      );
+    } finally {
+      server.close();
+      db.close();
+    }
+  });
+
+  it("records a verified anchor idempotently and exposes it via audit + status", async () => {
+    const { server, base, db } = await startConcordiumServer(
+      tmpDir(),
+      mockMcp({
+        checkTxStatus: async () => ({
+          status: "finalized",
+          outcome: "success",
+          sender: PAYER,
+        }),
+      }),
+      true,
+    );
+    try {
+      const root = appendAuditEvent(db, {
+        eventType: "sync",
+        summary: "seed root",
+        payload: {},
+      }).entryHash;
+      const body = {
+        txHash: TX,
+        rootHash: root,
+        totalEntries: 1,
+        anchoredBy: PAYER,
+      };
+
+      const res = await postAnchor(base, body);
+      expect(res.status).toBe(200);
+      const ok = (await res.json()) as { ok: boolean; explorerUrl: string };
+      expect(ok.ok).toBe(true);
+      expect(ok.explorerUrl).toBe(
+        `https://ccdexplorer.io/testnet/transaction/${TX}`,
+      );
+
+      const before = getAuditTrail(db).totalEntries;
+      const again = await postAnchor(base, body);
+      expect(again.status).toBe(200);
+      expect(getAuditTrail(db).totalEntries).toBe(before);
+
+      const anchor = getLatestAuditEventByType(db, "audit_root_anchored");
+      expect(anchor?.payload.anchoredRootHash).toBe(root);
+
+      const audit = (await (
+        await fetch(`${base}/api/concordium/audit`)
+      ).json()) as {
+        latestAnchor: { payload: { txHash: string } } | null;
+      };
+      expect(audit.latestAnchor?.payload.txHash).toBe(TX);
+
+      const status = (await (
+        await fetch(`${base}/api/concordium/status`)
+      ).json()) as {
+        latestAuditAnchor: { txHash: string; anchoredRootHash: string } | null;
+        x402PriceMicroCcd: string;
+        onChainProofs: { registerTxHash: string; setAgentUriTxHash: string } | null;
+      };
+      expect(status.latestAuditAnchor?.txHash).toBe(TX);
+      expect(status.latestAuditAnchor?.anchoredRootHash).toBe(root);
+      expect(status.x402PriceMicroCcd).toBe("100000");
+      // this cfg uses the live Agent #1851 badge on testnet
+      expect(status.onChainProofs?.registerTxHash).toBe(
+        "57414fc6cb24428a8f74704489b7be4f3ad0fc9f9a6b6a40969a4988fc3cbd78",
+      );
+      expect(status.onChainProofs?.setAgentUriTxHash).toBe(
+        "d5def80fc7bda21d242e30d88e0d18f76fc0aa8f85558999e4fcbb190fc7f23a",
+      );
+    } finally {
+      server.close();
+      db.close();
+    }
+  });
+});
+
+describe("counterparty trust policy", () => {
+  it("returns ALLOW for a fully verified active agent", () => {
+    const p = evaluateCounterpartyPolicy({
+      badge_valid: true,
+      on_chain: { status: "Active" },
+      checks: { badge_present: true, hash_matches_on_chain: true },
+    });
+    expect(p.decision).toBe("ALLOW");
+    expect(p.reasons).toContain("Active CIS-8004 agent");
+  });
+
+  it("returns REVIEW for an active agent with failing checks", () => {
+    const p = evaluateCounterpartyPolicy({
+      badge_valid: false,
+      on_chain: { status: "Active" },
+      checks: {
+        badge_present: true,
+        hash_matches_on_chain: false,
+        badge_embedding: "extension",
+      },
+    });
+    expect(p.decision).toBe("REVIEW");
+    expect(p.reasons).toContain("hash_matches_on_chain");
+    // non-boolean check fields are never reported as failures
+    expect(p.reasons).not.toContain("badge_embedding");
+  });
+
+  it("returns BLOCK for a non-active or unknown agent", () => {
+    expect(evaluateCounterpartyPolicy({ badge_valid: false }).decision).toBe(
+      "BLOCK",
+    );
+  });
+
+  it("attaches policy verdicts via /api/concordium/verify-badge", async () => {
+    const mcp = mockMcp({
+      checkBadge: async (id: string) => {
+        if (id === "allowbadge01")
+          return {
+            badge_valid: true,
+            on_chain: { status: "Active" },
+            checks: { badge_present: true, hash_matches_on_chain: true },
+          };
+        if (id === "reviewbadge1")
+          return {
+            badge_valid: false,
+            on_chain: { status: "Active" },
+            checks: { badge_present: true, hash_matches_on_chain: false },
+          };
+        return { badge_valid: false };
+      },
+    });
+    const { server, base, db } = await startConcordiumServer(
+      tmpDir(),
+      mcp,
+      true,
+    );
+    try {
+      for (const [id, decision] of [
+        ["allowbadge01", "ALLOW"],
+        ["reviewbadge1", "REVIEW"],
+        ["blockbadge01", "BLOCK"],
+      ] as const) {
+        const v = (await (
+          await fetch(
+            `${base}/api/concordium/verify-badge?id=${id}`,
+          )
+        ).json()) as { policy: { decision: string } };
+        expect(v.policy.decision).toBe(decision);
+      }
     } finally {
       server.close();
       db.close();

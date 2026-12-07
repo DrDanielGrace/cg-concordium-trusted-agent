@@ -19,6 +19,19 @@ An autonomous evidence-intelligence agent with a **verified on-chain identity**,
 
 The served card at `/.well-known/agent-card.json` is the **exact byte-for-byte artifact** produced by Concordium's hosted `build_agent_card` MCP tool — its SHA-256 is pinned on-chain via `CIS-8004.setAgentURI`, so anyone can verify the served card against the on-chain hash.
 
+## On-Chain Testnet Receipts
+
+Every claim below is a real, clickable transaction on Concordium testnet:
+
+| Proof | Transaction | CCDExplorer |
+|---|---|---|
+| CIS-8004 `register` (Agent #1851) | `57414fc6cb24428a8f74704489b7be4f3ad0fc9f9a6b6a40969a4988fc3cbd78` | [view](https://ccdexplorer.io/testnet/transaction/57414fc6cb24428a8f74704489b7be4f3ad0fc9f9a6b6a40969a4988fc3cbd78) |
+| CIS-8004 `setAgentURI` (card hash pin) | `d5def80fc7bda21d242e30d88e0d18f76fc0aa8f85558999e4fcbb190fc7f23a` | [view](https://ccdexplorer.io/testnet/transaction/d5def80fc7bda21d242e30d88e0d18f76fc0aa8f85558999e4fcbb190fc7f23a) |
+| Latest verified x402 CCD payment | *live value served at* `GET /api/concordium/status` → `latestX402Receipt` | pay 0.1 CCD on the [demo page](https://hackathon.creativegrace.tech/concordium) to generate one |
+| Latest EU AI Act audit-root anchor | *live value served at* `GET /api/concordium/status` → `latestAuditAnchor` | press "Anchor Audit Root On-Chain" on the demo page to generate one |
+
+`GET /api/concordium/status` returns `onChainProofs` (the two registration hashes above) plus `latestX402Receipt` and `latestAuditAnchor` whenever they exist — each with a ready-made `explorerUrl`.
+
 ---
 
 ## What this is
@@ -29,8 +42,10 @@ The **CG Research Evidence Agent** produces verified, primary-source evidence in
 - **Verified by Concordium Badge + A2A extension** — the ERC-8004/A2A v1.0 agent card advertises the Concordium badge extension (`concordium-badge/v1`); `check-badge` confirms 14/14 registry checks.
 - **Hosted Agent Registry MCP Server** — JSON-RPC `tools/call` client for `build_agent_card` / `build_register` / `build_set_agent_uri`, plus the public REST endpoints (`check-badge`, `verify-agent-card`, `get-badge-JSON`, `build-set-agent-uri`).
 - **Concordium Browser Wallet 1-click hash pinning** — the `/concordium` page connects Concordium Wallet for Web and submits a real `Update` contract transaction (`CIS-8004.setAgentURI`) with the card's SHA-256 as `metadata_hash`, signing locally in the browser. No third-party site needed.
-- **x402 HTTP 402 CCD micropayments** — `/api/concordium/x402/evidence` issues a standards-style `402 Payment Required` challenge (`X-PAYMENT-REQUIRED` header), then verifies the payer's finalized CCD transfer via the wallet proxy plus optional caller badge, and only then releases the intelligence payload.
+- **x402 HTTP 402 CCD micropayments — strict on-chain verification** — `/api/concordium/x402/evidence` issues a standards-style `402 Payment Required` challenge (`X-PAYMENT-REQUIRED` header), then verifies the payer's CCD transfer on-chain via the wallet proxy: `finalized`/`committed` status, `outcome === "success"`, recipient = the agent's owner account, sender = the claimed payer, and `amount >= price` (exact micro-CCD match via `BigInt`). Any mismatch returns a typed 402 error (`payment_failed` / `payment_wrong_recipient` / `payment_sender_mismatch` / `payment_insufficient_amount`) — only a fully verified payment releases the intelligence payload plus a CCDExplorer `explorerUrl` receipt.
+- **Counterparty Guard trust policy** — `evaluateCounterpartyPolicy` (`src/concordium/policy.ts`) distills any `check-badge` response into an `ALLOW` / `REVIEW` / `BLOCK` verdict with human-readable reasons, so agents can decide whether to transact with a counterparty before paying. Exposed on `GET /api/concordium/verify-badge` (`policy` field) and `GET /api/concordium/status`.
 - **EU AI Act tamper-evident audit trail** — every verdict and every verified x402 payment is appended to a SHA-256 **hash-chained** SQLite log (`prev_hash` → `entry_hash` per row, `GENESIS` anchored). Raw private notes are never stored — only `noteCommitmentSha256` commitments. Any post-hoc edit or deletion breaks the chain and is reported by `GET /api/concordium/audit`.
+- **On-chain audit-root anchoring** — `POST /api/concordium/audit/anchor` anchors the current chain tip into a real testnet transaction. The page's "Anchor Audit Root On-Chain" button sends a 1-microCCD `TransferWithMemo` carrying `cg-eu-ai-act:root:<tip32>:n=<count>`; the endpoint re-verifies the memo tx on-chain (`finalized`, success outcome, sender matches `anchoredBy`, and `rootHash` must already exist in the chain) before recording an idempotent `audit_root_anchored` event. Latest anchor shows on `/api/concordium/status`, `/api/concordium/audit`, and the demo page.
 
 ## Architecture
 
@@ -64,8 +79,9 @@ src/
   concordium/
     mcpClient.ts             JSON-RPC MCP + REST client
     agentCard.ts             ERC-8004 + A2A v1.0 card, byte-exact SHA-256 serving
-    auditTrail.ts            hash-chained tamper-evident audit log
-    x402.ts                  HTTP 402 CCD payment protocol
+    auditTrail.ts            hash-chained audit log + on-chain root anchoring
+    policy.ts                Counterparty Guard ALLOW/REVIEW/BLOCK verdicts
+    x402.ts                  HTTP 402 CCD payment protocol, strict verification
     cis8004-schema.b64       official CIS-8004 module schema (for wallet signing)
   views/concordium.html      public demo + wallet connect page
 tests/concordium.test.ts     full suite — mocked fetch, zero live network
@@ -75,7 +91,7 @@ tests/concordium.test.ts     full suite — mocked fetch, zero live network
 
 ```bash
 npm install
-npm test          # 20+ tests, fully mocked — no network needed
+npm test          # 38 tests, fully mocked — no network needed
 npm run build     # tsc → dist/
 npm start         # serves on http://127.0.0.1:3847 (PORT to override)
 ```

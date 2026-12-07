@@ -13,7 +13,13 @@ import {
   ConcordiumMcpClient,
 } from "./concordium/mcpClient.js";
 import { getServedAgentCard } from "./concordium/agentCard.js";
-import { getAuditTrail, openAuditDb } from "./concordium/auditTrail.js";
+import {
+  getAuditTrail,
+  getLatestAuditEventByType,
+  openAuditDb,
+  verifyAndRecordAuditAnchor,
+} from "./concordium/auditTrail.js";
+import { evaluateCounterpartyPolicy } from "./concordium/policy.js";
 import { handleX402EvidenceRequest } from "./concordium/x402.js";
 
 const DIR = dirname(fileURLToPath(import.meta.url));
@@ -60,6 +66,21 @@ const sendJson = (
   obj: unknown,
   extra?: Record<string, string>,
 ) => send(res, code, JSON.stringify(obj), "application/json; charset=utf-8", extra);
+
+function readBody(req: IncomingMessage, limit = 64_000): Promise<string> {
+  return new Promise((resolve, reject) => {
+    let data = "";
+    req.on("data", (c: Buffer) => {
+      data += c.toString("utf8");
+      if (data.length > limit) {
+        reject(new Error("body_too_large"));
+        req.destroy();
+      }
+    });
+    req.on("end", () => resolve(data));
+    req.on("error", reject);
+  });
+}
 
 function resourceUrl(cfg: ConcordiumConfig): string {
   try {
@@ -112,6 +133,16 @@ async function route(
         liveCheckError = err instanceof Error ? err.message : String(err);
       }
     }
+    const latestX402 = getLatestAuditEventByType(
+      ctx.db,
+      "x402_payment_verified",
+    );
+    const latestAnchor = getLatestAuditEventByType(
+      ctx.db,
+      "audit_root_anchored",
+    );
+    const ccdExplorerTx = (hash: unknown) =>
+      `https://ccdexplorer.io/${ctx.cfg.concordiumNetwork}/transaction/${hash}`;
     return sendJson(res, 200, {
       ok: true,
       network: ctx.cfg.concordiumNetwork,
@@ -128,6 +159,42 @@ async function route(
         : `${ctx.cfg.concordiumMcpUrl}/v1/check-badge`,
       badgeCheck,
       liveCheckError,
+      x402PriceMicroCcd: ctx.cfg.concordiumX402PriceMicroCcd,
+      policy: badgeCheck ? evaluateCounterpartyPolicy(badgeCheck) : null,
+      onChainProofs:
+        ctx.cfg.concordiumAgentBadge === "JyP9V11Lg7nmAr7pd1FjR" &&
+        ctx.cfg.concordiumNetwork === "testnet"
+          ? {
+              registerTxHash:
+                "57414fc6cb24428a8f74704489b7be4f3ad0fc9f9a6b6a40969a4988fc3cbd78",
+              setAgentUriTxHash:
+                "d5def80fc7bda21d242e30d88e0d18f76fc0aa8f85558999e4fcbb190fc7f23a",
+            }
+          : null,
+      latestX402Receipt: latestX402
+        ? {
+            txHash: latestX402.payload.txHash ?? null,
+            payerAccount: latestX402.payload.payerAccount ?? null,
+            payerBadge: latestX402.payload.payerBadge ?? null,
+            amountMicroCcd: latestX402.payload.amountMicroCcd ?? null,
+            createdAt: latestX402.createdAt,
+            explorerUrl:
+              latestX402.payload.explorerUrl ??
+              ccdExplorerTx(latestX402.payload.txHash),
+          }
+        : null,
+      latestAuditAnchor: latestAnchor
+        ? {
+            txHash: latestAnchor.payload.txHash ?? null,
+            anchoredRootHash: latestAnchor.payload.anchoredRootHash ?? null,
+            anchoredEntries: latestAnchor.payload.anchoredEntries ?? null,
+            anchoredBy: latestAnchor.payload.anchoredBy ?? null,
+            createdAt: latestAnchor.createdAt,
+            explorerUrl:
+              latestAnchor.payload.explorerUrl ??
+              ccdExplorerTx(latestAnchor.payload.txHash),
+          }
+        : null,
     });
   }
   if (req.method === "GET" && path === "/api/concordium/pin-payload") {
@@ -179,7 +246,10 @@ async function route(
     }
     try {
       const result = await ctx.mcpClient.checkBadge(id, network);
-      return sendJson(res, 200, result);
+      return sendJson(res, 200, {
+        ...result,
+        policy: evaluateCounterpartyPolicy(result),
+      });
     } catch (err) {
       return sendJson(res, 502, {
         error: "registry_unreachable",
@@ -188,7 +258,28 @@ async function route(
     }
   }
   if (req.method === "GET" && path === "/api/concordium/audit") {
-    return sendJson(res, 200, getAuditTrail(ctx.db, 50));
+    return sendJson(res, 200, {
+      ...getAuditTrail(ctx.db, 50),
+      latestAnchor: getLatestAuditEventByType(ctx.db, "audit_root_anchored"),
+    });
+  }
+  if (req.method === "POST" && path === "/api/concordium/audit/anchor") {
+    let body: Record<string, unknown>;
+    try {
+      body = JSON.parse((await readBody(req, 16_000)) || "{}") as Record<
+        string,
+        unknown
+      >;
+    } catch {
+      return sendJson(res, 400, { error: "invalid_json" });
+    }
+    const result = await verifyAndRecordAuditAnchor({
+      db: ctx.db,
+      cfg: ctx.cfg,
+      mcpClient: ctx.mcpClient,
+      body,
+    });
+    return sendJson(res, result.status, result.body);
   }
   if (req.method === "GET" && path === "/api/concordium/x402/evidence") {
     const xPayment = req.headers["x-payment"];

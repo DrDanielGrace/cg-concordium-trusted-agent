@@ -10,6 +10,8 @@ import Database from "better-sqlite3";
 import { createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+import type { ConcordiumConfig } from "../config.js";
+import type { ConcordiumMcpClient } from "./mcpClient.js";
 
 const GENESIS = "GENESIS";
 
@@ -261,6 +263,115 @@ export function getAuditTrail(
     .prepare("SELECT * FROM concordium_audit_events ORDER BY id DESC LIMIT ?")
     .all(limit) as Record<string, unknown>[];
   return { ...chain, entries: rows.map(rowToEntry) };
+}
+
+/** Most recent event of a given type, or null. */
+export function getLatestAuditEventByType(
+  db: Database.Database,
+  eventType: string,
+): AuditEntry | null {
+  const row = db
+    .prepare(
+      "SELECT * FROM concordium_audit_events WHERE event_type = ? ORDER BY id DESC LIMIT 1",
+    )
+    .get(eventType) as Record<string, unknown> | undefined;
+  return row ? rowToEntry(row) : null;
+}
+
+/** True when an entry with this exact chain hash exists. */
+export function hasAuditEntryHash(
+  db: Database.Database,
+  entryHash: string,
+): boolean {
+  return !!db
+    .prepare(
+      "SELECT 1 FROM concordium_audit_events WHERE entry_hash = ? LIMIT 1",
+    )
+    .get(entryHash);
+}
+
+export interface AuditAnchorResult {
+  status: number;
+  body: Record<string, unknown>;
+}
+
+/**
+ * Verify an on-chain audit-root anchor memo transaction and record it in the
+ * trail. The rootHash must already exist as an entry hash, and the tx must
+ * be finalized/committed on-chain and sent by `anchoredBy`.
+ */
+export async function verifyAndRecordAuditAnchor(input: {
+  db: Database.Database;
+  cfg: ConcordiumConfig;
+  mcpClient: ConcordiumMcpClient;
+  body: Record<string, unknown>;
+}): Promise<AuditAnchorResult> {
+  const { db, cfg, mcpClient, body } = input;
+  const txHash = typeof body.txHash === "string" ? body.txHash : "";
+  const rootHash = typeof body.rootHash === "string" ? body.rootHash : "";
+  const anchoredBy = typeof body.anchoredBy === "string" ? body.anchoredBy : "";
+  const totalEntries = body.totalEntries;
+
+  if (!/^[0-9a-fA-F]{64}$/.test(txHash)) {
+    return { status: 400, body: { error: "invalid_txHash" } };
+  }
+  if (!/^[0-9a-fA-F]{64}$/.test(rootHash)) {
+    return { status: 400, body: { error: "invalid_rootHash" } };
+  }
+  if (!/^[1-9A-HJ-NP-Za-km-z]{20,80}$/.test(anchoredBy)) {
+    return { status: 400, body: { error: "invalid_anchoredBy" } };
+  }
+
+  const root = rootHash.toLowerCase();
+  if (!hasAuditEntryHash(db, root)) {
+    return { status: 400, body: { error: "unknown_audit_root" } };
+  }
+
+  let txStatus: Record<string, unknown>;
+  try {
+    txStatus = await mcpClient.checkTxStatus(txHash.toLowerCase());
+  } catch (err) {
+    return {
+      status: 402,
+      body: {
+        error: "anchor_verification_failed",
+        message: err instanceof Error ? err.message : String(err),
+      },
+    };
+  }
+  const status = typeof txStatus.status === "string" ? txStatus.status : null;
+  if (status !== "finalized" && status !== "committed") {
+    return {
+      status: 402,
+      body: { error: "anchor_tx_not_finalized", txStatus: status ?? "unknown" },
+    };
+  }
+  if (typeof txStatus.outcome === "string" && txStatus.outcome !== "success") {
+    return {
+      status: 402,
+      body: { error: "anchor_tx_failed", outcome: txStatus.outcome },
+    };
+  }
+  if (typeof txStatus.sender === "string" && txStatus.sender !== anchoredBy) {
+    return { status: 402, body: { error: "anchor_sender_mismatch" } };
+  }
+
+  const tx = txHash.toLowerCase();
+  const explorerUrl = `https://ccdexplorer.io/${cfg.concordiumNetwork}/transaction/${tx}`;
+  const entry = appendAuditEvent(db, {
+    externalKey: `audit_anchor:${tx}`,
+    eventType: "audit_root_anchored",
+    agentBadge: cfg.concordiumAgentBadge,
+    summary: `EU AI Act audit root anchored on-chain · ${root.slice(0, 12)}…`,
+    payload: {
+      txHash: tx,
+      anchoredRootHash: root,
+      anchoredEntries: Number(totalEntries) || null,
+      anchoredBy,
+      explorerUrl,
+    },
+  });
+  return { status: 200, body: { ok: true, entry, explorerUrl } };
 }
 
 function rowToEntry(row: Record<string, unknown>): AuditEntry {
