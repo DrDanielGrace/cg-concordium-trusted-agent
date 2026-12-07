@@ -209,6 +209,14 @@ h1{font-size:32px;font-weight:800;letter-spacing:-0.02em;line-height:1.15}
 .rfoot{display:flex;align-items:center;gap:8px;margin-top:auto}
 .rlink{font-size:11.5px;font-weight:600}
 .rtile .copy{margin-left:auto}
+.alltx{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.alltx-head{font-size:9.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--muted);margin-bottom:8px}
+.alltx-list{max-height:150px;overflow-y:auto;display:grid;gap:4px}
+.alltx-row{display:flex;gap:10px;align-items:center;font-size:11px;flex-wrap:wrap}
+.alltx-k{font-size:9.5px;font-weight:600;letter-spacing:.05em;color:var(--dim);
+  min-width:150px;text-transform:uppercase;flex:none}
+.alltx-t{font-size:10px;color:var(--dim)}
 
 /* ---------- counterparty guard ---------- */
 .grow{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
@@ -432,6 +440,10 @@ footer.site{
           <div class="rfoot"><a class="rlink" id="link-rcAnchor" target="_blank" rel="noopener" hidden>CCDExplorer ↗</a><button class="copy" id="copy-rcAnchor" data-copy="" hidden>Copy</button></div>
         </div>
       </div>
+      <div class="alltx" id="allTx" hidden>
+        <div class="alltx-head">All On-Chain Transactions (<span id="allTxCount">0</span>)</div>
+        <div class="alltx-list" id="allTxList"></div>
+      </div>
     </section>
   </div>
 
@@ -643,6 +655,17 @@ function renderReceipts(s){
   const an=s&&s.latestAuditAnchor;
   if(an&&an.txHash)setRc('rcAnchor',{hash:an.txHash,pending:!!an.pending,link:an.explorerUrl});
   else setRc('rcAnchor',{pendingText:'Pending on-chain anchor · click Anchor Audit Root below'});
+  const all=(s&&s.onChainReceipts)||[];
+  const box=$('allTx');
+  if(box){
+    if(all.length>4){
+      box.hidden=false;$('allTxCount').textContent=all.length;
+      $('allTxList').innerHTML=all.map(r=>'<div class="alltx-row"><span class="alltx-k">'+esc(r.label||r.kind||'')+'</span>'+
+        '<a class="rlink" href="'+esc(r.explorerUrl||'#')+'" target="_blank" rel="noopener" title="'+esc(r.txHash||'')+'">'+esc(shortHash(String(r.txHash||''),12))+' &#8599;</a>'+
+        '<button class="copy" data-copy="'+esc(r.txHash||'')+'" title="Copy transaction hash">Copy</button>'+
+        (r.createdAt?'<span class="alltx-t">'+esc(String(r.createdAt).slice(0,19).replace('T',' '))+'</span>':'')+'</div>').join('');
+    }else box.hidden=true;
+  }
 }
 
 // ---- Status render ----
@@ -701,8 +724,12 @@ function renderAuditRows(){
   else tg.hidden=true;
 }
 $('auditToggle').addEventListener('click',()=>{auditShowAll=!auditShowAll;renderAuditRows();});
+let prevAuditCount=0;
 function renderAudit(a){
   const b=$('chainBadge');
+  const grew=prevAuditCount>0&&(a.totalEntries||0)>prevAuditCount;
+  prevAuditCount=a.totalEntries||0;
+  if(grew)setTimeout(()=>loadStatus(false),0);
   if(a.chainValid){b.className='badge live';b.innerHTML='<span class="pulse"></span>Chain Verified';}
   else{b.className='badge bad';b.textContent='Broken @ #'+(a.brokenAtId??'?');}
   $('auditTotal').textContent=a.totalEntries??0;
@@ -765,10 +792,15 @@ verifyBtn.addEventListener('click',async()=>{
     await sleep(80);
     const v=res.body;
     if(v.policy&&v.policy.decision){
-      const checks=v.checks||{};
-      const bkeys=boolKeys(checks);
-      const pcount=bkeys.filter(k=>checks[k]===true).length;
-      const meta=bkeys.length?pcount+'/'+bkeys.length+' checks':'registry verdict';
+      let meta;
+      if(Array.isArray(v.agents)){
+        meta=((v.summary&&v.summary.valid)??0)+'/'+v.agents.length+' verified agents';
+      }else{
+        const checks=v.checks||{};
+        const bkeys=boolKeys(checks);
+        const pcount=bkeys.filter(k=>checks[k]===true).length;
+        meta=bkeys.length?pcount+'/'+bkeys.length+' checks':'registry verdict';
+      }
       po.hidden=false;
       po.classList.remove('flash-ind');void po.offsetWidth;po.classList.add('flash-ind');
       po.innerHTML='<div class="verdict"><span class="vbadge '+esc(v.policy.decision)+'">'+esc(v.policy.decision)+'</span>'+

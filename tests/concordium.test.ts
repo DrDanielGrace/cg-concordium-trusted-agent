@@ -1030,6 +1030,49 @@ describe("counterparty trust policy", () => {
     );
   });
 
+  it("renders object-shaped issues as readable reasons", () => {
+    const p = evaluateCounterpartyPolicy({
+      badge_valid: false,
+      issues: [
+        { code: "card_fetch_failed", message: "HTTP 502 fetching card" },
+        { reason: "untrusted" },
+        "plain string issue",
+      ],
+    });
+    expect(p.decision).toBe("BLOCK");
+    expect(p.reasons).toContain("card_fetch_failed: HTTP 502 fetching card");
+    expect(p.reasons).toContain("untrusted");
+    expect(p.reasons).toContain("plain string issue");
+    expect(p.reasons.join(" ")).not.toContain("[object Object]");
+  });
+
+  it("returns ALLOW when an account lookup holds verified agents", () => {
+    const p = evaluateCounterpartyPolicy({
+      account: "3sMinES7P6Vh87WbaaM3UgWVuMgQpiLTPyb1ntcF8nUfvPeBzy",
+      agent_count: 1,
+      summary: { valid: 1, invalid: 0 },
+      agents: [
+        {
+          badge_valid: true,
+          on_chain: { status: "Active" },
+          checks: { badge_present: true, hash_matches_on_chain: true },
+        },
+      ],
+    });
+    expect(p.decision).toBe("ALLOW");
+    expect(p.reasons[0]).toContain("1 verified CIS-8004 agent");
+  });
+
+  it("returns BLOCK when an account lookup finds no agents", () => {
+    const p = evaluateCounterpartyPolicy({
+      account: "3v1JUB1R1JLFtcKvHqD9QFqe2NXeBF53tp69FLPHYipTjNgLrV",
+      agent_count: 0,
+      agents: [],
+    });
+    expect(p.decision).toBe("BLOCK");
+    expect(p.reasons[0]).toContain("No registered CIS-8004 agents");
+  });
+
   it("attaches policy verdicts via /api/concordium/verify-badge", async () => {
     const mcp = mockMcp({
       checkBadge: async (id: string) => {
@@ -1066,6 +1109,56 @@ describe("counterparty trust policy", () => {
         ).json()) as { policy: { decision: string } };
         expect(v.policy.decision).toBe(decision);
       }
+    } finally {
+      server.close();
+      db.close();
+    }
+  });
+});
+
+describe("on-chain receipts in status", () => {
+  it("grows onChainReceiptsCount as x402 payments and anchors are recorded", async () => {
+    const { server, base, db } = await startConcordiumServer(
+      tmpDir(),
+      mockMcp(),
+      true,
+    );
+    try {
+      const s1 = (await (
+        await fetch(`${base}/api/concordium/status`)
+      ).json()) as {
+        onChainReceipts: { kind: string; txHash: unknown }[];
+        onChainReceiptsCount: number;
+      };
+      expect(Array.isArray(s1.onChainReceipts)).toBe(true);
+      const n0 = s1.onChainReceiptsCount;
+      expect(n0).toBe(s1.onChainReceipts.length);
+
+      appendAuditEvent(db, {
+        eventType: "x402_payment_verified",
+        summary: "x402 payment verified",
+        payload: { txHash: "aa".repeat(32) },
+      });
+      const s2 = (await (
+        await fetch(`${base}/api/concordium/status`)
+      ).json()) as { onChainReceiptsCount: number };
+      expect(s2.onChainReceiptsCount).toBe(n0 + 1);
+
+      appendAuditEvent(db, {
+        eventType: "audit_root_anchored",
+        summary: "audit root anchored",
+        payload: { txHash: "bb".repeat(32) },
+      });
+      const s3 = (await (
+        await fetch(`${base}/api/concordium/status`)
+      ).json()) as {
+        onChainReceipts: { kind: string }[];
+        onChainReceiptsCount: number;
+      };
+      expect(s3.onChainReceiptsCount).toBe(n0 + 2);
+      const kinds = s3.onChainReceipts.map((r) => r.kind);
+      expect(kinds).toContain("x402_payment");
+      expect(kinds).toContain("audit_anchor");
     } finally {
       server.close();
       db.close();

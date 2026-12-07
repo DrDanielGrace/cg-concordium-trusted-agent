@@ -278,6 +278,19 @@ export function getLatestAuditEventByType(
   return row ? rowToEntry(row) : null;
 }
 
+/** Most recent on-chain receipt events (x402 payments + audit anchors). */
+export function getRecentOnChainAuditEvents(
+  db: Database.Database,
+  limit = 20,
+): AuditEntry[] {
+  const rows = db
+    .prepare(
+      "SELECT * FROM concordium_audit_events WHERE event_type IN ('x402_payment_verified','audit_root_anchored') ORDER BY id DESC LIMIT ?",
+    )
+    .all(limit) as Record<string, unknown>[];
+  return rows.map(rowToEntry);
+}
+
 /** True when an entry with this exact chain hash exists. */
 export function hasAuditEntryHash(
   db: Database.Database,

@@ -16,6 +16,7 @@ import { getServedAgentCard } from "./concordium/agentCard.js";
 import {
   getAuditTrail,
   getLatestAuditEventByType,
+  getRecentOnChainAuditEvents,
   openAuditDb,
   verifyAndRecordAuditAnchor,
 } from "./concordium/auditTrail.js";
@@ -143,6 +144,59 @@ async function route(
     );
     const ccdExplorerTx = (hash: unknown) =>
       `https://ccdexplorer.io/${ctx.cfg.concordiumNetwork}/transaction/${hash}`;
+    const onChainProofs =
+      ctx.cfg.concordiumAgentBadge === "JyP9V11Lg7nmAr7pd1FjR" &&
+      ctx.cfg.concordiumNetwork === "testnet"
+        ? {
+            registerTxHash:
+              "57414fc6cb24428a8f74704489b7be4f3ad0fc9f9a6b6a40969a4988fc3cbd78",
+            setAgentUriTxHash:
+              "d5def80fc7bda21d242e30d88e0d18f76fc0aa8f85558999e4fcbb190fc7f23a",
+          }
+        : null;
+    const onChainReceipts: {
+      kind: "register" | "setAgentURI" | "x402_payment" | "audit_anchor";
+      label: string;
+      txHash: unknown;
+      explorerUrl: string;
+      createdAt: string | null;
+    }[] = [];
+    if (onChainProofs) {
+      onChainReceipts.push(
+        {
+          kind: "register",
+          label: "CIS-8004 Register",
+          txHash: onChainProofs.registerTxHash,
+          explorerUrl: ccdExplorerTx(onChainProofs.registerTxHash),
+          createdAt: null,
+        },
+        {
+          kind: "setAgentURI",
+          label: "SetAgentURI Hash Pin",
+          txHash: onChainProofs.setAgentUriTxHash,
+          explorerUrl: ccdExplorerTx(onChainProofs.setAgentUriTxHash),
+          createdAt: null,
+        },
+      );
+    }
+    for (const ev of getRecentOnChainAuditEvents(ctx.db, 20)) {
+      const tx = ev.payload.txHash;
+      onChainReceipts.push({
+        kind:
+          ev.eventType === "x402_payment_verified"
+            ? "x402_payment"
+            : "audit_anchor",
+        label:
+          ev.eventType === "x402_payment_verified"
+            ? "Live x402 Payment"
+            : "EU AI Act Audit Anchor",
+        txHash: tx ?? null,
+        explorerUrl:
+          (ev.payload.explorerUrl as string | undefined) ??
+          (tx ? ccdExplorerTx(tx) : ""),
+        createdAt: ev.createdAt ?? null,
+      });
+    }
     return sendJson(res, 200, {
       ok: true,
       network: ctx.cfg.concordiumNetwork,
@@ -161,16 +215,9 @@ async function route(
       liveCheckError,
       x402PriceMicroCcd: ctx.cfg.concordiumX402PriceMicroCcd,
       policy: badgeCheck ? evaluateCounterpartyPolicy(badgeCheck) : null,
-      onChainProofs:
-        ctx.cfg.concordiumAgentBadge === "JyP9V11Lg7nmAr7pd1FjR" &&
-        ctx.cfg.concordiumNetwork === "testnet"
-          ? {
-              registerTxHash:
-                "57414fc6cb24428a8f74704489b7be4f3ad0fc9f9a6b6a40969a4988fc3cbd78",
-              setAgentUriTxHash:
-                "d5def80fc7bda21d242e30d88e0d18f76fc0aa8f85558999e4fcbb190fc7f23a",
-            }
-          : null,
+      onChainProofs,
+      onChainReceipts,
+      onChainReceiptsCount: onChainReceipts.length,
       latestX402Receipt: latestX402
         ? {
             txHash: latestX402.payload.txHash ?? null,
