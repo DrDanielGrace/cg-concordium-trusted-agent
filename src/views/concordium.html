@@ -1,132 +1,526 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="referrer" content="no-referrer">
-<title>CG Research · Concordium Trusted Agents</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CG Research Evidence Agent · Verified on Concordium</title>
 <style>
-  :root{--bg:#090B10;--card:#111622;--b:rgba(255,255,255,.08);--em:#10B981;--am:#F59E0B;--in:#6366F1;--cr:#EF4444;--tx:#E6E9F0;--mu:#8B93A7}
-  *{box-sizing:border-box;margin:0}
-  body{background:var(--bg);color:var(--tx);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;min-height:100vh}
-  .wrap{max-width:920px;margin:0 auto;padding:56px 20px 80px}
-  h1{font-size:30px;letter-spacing:-.02em}
-  .sub{color:var(--mu);margin-top:6px;margin-bottom:32px}
-  .back{color:var(--mu);text-decoration:none;font-size:13px}
-  .back:hover{color:var(--tx)}
-  .card{background:var(--card);border:1px solid var(--b);border-radius:14px;padding:20px 22px;margin-bottom:16px}
-  .row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
-  .name{font-weight:650;font-size:17px}
-  .badge{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:3px 9px;border-radius:99px}
-  .live{background:rgba(16,185,129,.15);color:var(--em);border:1px solid rgba(16,185,129,.4)}
-  .planned{background:rgba(139,147,167,.12);color:var(--mu);border:1px solid var(--b)}
-  .bad{background:rgba(239,68,68,.15);color:var(--cr);border:1px solid rgba(239,68,68,.4)}
-  .pulse{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--em);margin-right:5px;animation:p 1.6s infinite}
-  @keyframes p{0%,100%{box-shadow:0 0 0 0 rgba(16,185,129,.5)}55%{box-shadow:0 0 0 7px rgba(16,185,129,0)}}
-  .kv{display:grid;grid-template-columns:180px 1fr;gap:6px 14px;font-size:13.5px;margin-top:12px}
-  .kv .k{color:var(--mu)}
-  .kv .v{color:var(--tx);word-break:break-all;font-variant-numeric:tabular-nums}
-  .kv .v.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
-  a{color:var(--in)}
-  .cta{display:inline-block;margin-top:12px;padding:9px 14px;border-radius:10px;background:linear-gradient(135deg,var(--in),#4F46E5);color:#fff;text-decoration:none;font-size:13.5px;font-weight:600;border:0;cursor:pointer}
-  .cta.amber{background:linear-gradient(135deg,var(--am),#D97706)}
-  input{background:#0C1018;border:1px solid var(--b);color:var(--tx);border-radius:10px;padding:9px 12px;font:13.5px ui-monospace,Menlo,monospace;width:min(100%,420px)}
-  input:focus{outline:1px solid var(--in)}
-  pre{background:#0C1018;border:1px solid var(--b);border-radius:10px;padding:14px;margin-top:12px;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;overflow:auto;max-height:340px;color:#B7C0D4;white-space:pre-wrap;word-break:break-all}
-  table{width:100%;border-collapse:collapse;margin-top:12px;font-size:12.5px}
-  th{text-align:left;color:var(--mu);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--b)}
-  td{padding:7px 8px;border-bottom:1px solid var(--b);vertical-align:top}
-  td.mono{font-family:ui-monospace,Menlo,monospace;font-size:11px;color:#B7C0D4}
-  .tag{color:var(--am);font-size:12.5px;font-weight:600}
-  .muted{color:var(--mu);font-size:13px}
-  footer{margin-top:44px;color:#5b6377;font-size:12px}
+:root{
+  --bg:#06080D;
+  --surface:#0D121F;
+  --surface2:#101829;
+  --line:rgba(255,255,255,.085);
+  --sheen:inset 0 1px 0 rgba(255,255,255,.05);
+  --text:#E7EBF4;
+  --muted:#8B93A7;
+  --dim:#5B6478;
+  --em:#34D399;
+  --em2:#10B981;
+  --ind:#818CF8;
+  --ind2:#6366F1;
+  --amb:#FBBF24;
+  --rose:#FB7185;
+  --r-outer:18px;
+  --r-tile:12px;
+  --r-pill:999px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html{color-scheme:dark}
+body{
+  font-family:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,"Helvetica Neue",Arial,sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  font-size:14px;
+  line-height:1.55;
+  min-height:100vh;
+}
+body::before{
+  content:"";
+  position:fixed;
+  inset:0 0 auto 0;
+  height:440px;
+  background:radial-gradient(58% 100% at 50% 0%,rgba(52,211,153,.10),rgba(99,102,241,.07) 45%,transparent 78%);
+  pointer-events:none;
+  z-index:0;
+}
+.wrap{max-width:1060px;margin:0 auto;padding:0 20px;position:relative;z-index:1}
+.mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+a{color:var(--ind);text-decoration:none}
+a:hover{text-decoration:underline}
+button{font-family:inherit;cursor:pointer}
+
+/* ---------- hero ---------- */
+.back{
+  display:inline-block;margin:18px 0 4px;
+  font-size:12.5px;color:var(--muted);
+}
+.back:hover{color:var(--text);text-decoration:none}
+.hero-row{
+  display:flex;align-items:flex-end;justify-content:space-between;gap:18px;
+  padding:10px 0 22px;flex-wrap:wrap;
+}
+.eyebrow{
+  font-size:11px;font-weight:700;letter-spacing:.14em;
+  color:var(--ind);text-transform:uppercase;margin-bottom:8px;
+}
+h1{font-size:32px;font-weight:800;letter-spacing:-0.02em;line-height:1.15}
+.lede{color:var(--muted);font-size:14.5px;margin-top:8px;max-width:640px}
+.sync{
+  display:inline-flex;align-items:center;gap:8px;
+  font-size:12px;font-weight:600;
+  padding:6px 14px;border-radius:var(--r-pill);
+  border:1px solid var(--line);background:var(--surface);
+  box-shadow:var(--sheen);white-space:nowrap;color:var(--muted);
+}
+.sync.live{color:var(--em);border-color:rgba(52,211,153,.35)}
+.sync.stale{color:var(--amb);border-color:rgba(251,191,36,.35);cursor:pointer}
+.sync.err{color:var(--rose);border-color:rgba(251,113,133,.35)}
+.sdot{width:8px;height:8px;border-radius:50%;background:currentColor}
+.sync.live .sdot,.sync.syncing .sdot{animation:pulse 1.6s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+
+/* ---------- cards ---------- */
+.card{
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:var(--r-outer);
+  box-shadow:var(--sheen);
+  padding:20px 22px;
+  margin-bottom:18px;
+}
+.card-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.card-title{font-size:16px;font-weight:700;letter-spacing:-0.01em}
+.card-sub{color:var(--muted);font-size:12.5px}
+.spacer{flex:1}
+.bento2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:0}
+.bento2 .card{margin-bottom:18px}
+
+/* ---------- pills & badges ---------- */
+.badge{
+  display:inline-flex;align-items:center;gap:7px;
+  font-size:11.5px;font-weight:700;letter-spacing:.02em;
+  padding:4px 12px;border-radius:var(--r-pill);
+  border:1px solid var(--line);color:var(--muted);background:var(--surface2);
+}
+.badge.live{color:var(--em);border-color:rgba(52,211,153,.35);background:rgba(52,211,153,.08)}
+.badge.bad{color:var(--rose);border-color:rgba(251,113,133,.35);background:rgba(251,113,133,.08)}
+.badge.plan{color:var(--amb);border-color:rgba(251,191,36,.35);background:rgba(251,191,36,.08)}
+.badge.ind{color:var(--ind);border-color:rgba(129,140,248,.35);background:rgba(129,140,248,.08)}
+.pulse{width:7px;height:7px;border-radius:50%;background:currentColor;display:inline-block;animation:pulse 1.6s infinite}
+
+/* ---------- buttons ---------- */
+.cta{
+  display:inline-flex;align-items:center;gap:8px;
+  font-size:13px;font-weight:650;
+  padding:9px 18px;border-radius:10px;
+  border:1px solid rgba(129,140,248,.4);
+  background:linear-gradient(180deg,#4f46e5,#4338ca);
+  color:#eef;transition:transform .12s ease,filter .12s ease;
+}
+.cta:hover{filter:brightness(1.12);transform:translateY(-1px)}
+.cta:disabled{opacity:.55;cursor:not-allowed;transform:none;filter:none}
+.cta.ghost{
+  background:var(--surface2);border-color:var(--line);color:var(--text);
+}
+.cta.ghost:hover{border-color:rgba(129,140,248,.45)}
+.cta.amber{
+  background:linear-gradient(180deg,#b45309,#92400e);border-color:rgba(251,191,36,.45);
+}
+.cta.sm{padding:5px 12px;font-size:12px;border-radius:8px}
+.btn-row{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 4px}
+.copy{
+  font-size:10.5px;font-weight:700;letter-spacing:.02em;
+  padding:3px 9px;border-radius:var(--r-pill);
+  border:1px solid var(--line);background:transparent;color:var(--muted);
+  transition:all .15s ease;
+}
+.copy:hover{border-color:rgba(129,140,248,.5);color:var(--ind)}
+.copy.ok{color:var(--em);border-color:rgba(52,211,153,.5)}
+
+/* ---------- verified check matrix ---------- */
+.bar{display:flex;gap:4px;height:6px;margin:10px 0 14px}
+.bar i{flex:1;border-radius:999px;background:var(--line);transition:background .4s ease}
+.bar i.on{background:linear-gradient(90deg,var(--em2),var(--em))}
+.bar i.off{background:rgba(251,113,133,.6)}
+.grid-checks{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(158px,1fr));
+  gap:8px;
+}
+.tile{
+  min-height:58px;border-radius:var(--r-tile);
+  border:1px solid var(--line);background:var(--surface2);
+  box-shadow:var(--sheen);
+}
+.tile.skel{position:relative;overflow:hidden;border-color:transparent}
+.tile.skel::after{
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.06) 50%,transparent 70%);
+  animation:shimmer 1.3s infinite;
+}
+@keyframes shimmer{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+.chk{
+  display:flex;align-items:center;gap:9px;
+  padding:12px 13px;text-align:left;width:100%;
+  color:var(--text);font-size:12.5px;font-weight:600;
+  transition:border-color .15s ease,transform .15s ease;
+  animation:rise .35s ease both;
+}
+.chk:hover{border-color:rgba(129,140,248,.45);transform:translateY(-1px)}
+.chk.sel{border-color:var(--ind2);box-shadow:0 0 0 1.5px var(--ind2),var(--sheen)}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.cdot{width:9px;height:9px;border-radius:50%;flex:none}
+.cdot.em{background:var(--em)}
+.cdot.rs{background:var(--rose)}
+#checkDetail{
+  margin-top:10px;padding:12px 14px;
+  border:1px solid rgba(129,140,248,.3);border-radius:var(--r-tile);
+  background:rgba(99,102,241,.07);
+  display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+}
+#checkDetail .dk{font-size:12px;color:var(--ind);font-weight:700}
+#checkDetail .dv{font-size:12px;color:var(--muted)}
+.dpill{font-size:10.5px;font-weight:800;letter-spacing:.05em;padding:2px 9px;border-radius:var(--r-pill)}
+.dpill.pass{background:rgba(52,211,153,.14);color:var(--em)}
+.dpill.fail{background:rgba(251,113,133,.14);color:var(--rose)}
+
+/* ---------- KV & receipts ---------- */
+.kv{
+  display:grid;grid-template-columns:150px 1fr;gap:7px 16px;
+  font-size:13px;margin-top:8px;
+}
+.kv .k{color:var(--dim);font-weight:600}
+.kv .v{color:var(--text);word-break:break-all;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.kv .v.mono{font-size:12px}
+.rtiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.rtile{
+  border:1px solid var(--line);border-radius:var(--r-tile);
+  background:var(--surface2);box-shadow:var(--sheen);
+  padding:12px 14px;min-height:86px;
+  display:flex;flex-direction:column;gap:6px;
+}
+.rtop{display:flex;align-items:center;gap:8px;font-size:11.5px;font-weight:700;letter-spacing:.04em;color:var(--muted);text-transform:uppercase}
+.dot{width:9px;height:9px;border-radius:50%;flex:none}
+.dot.em{background:var(--em)}
+.dot.am{background:var(--amb);animation:pulse 1.6s infinite}
+.dot.sl{background:var(--dim)}
+.rhash{font-size:12.5px;color:var(--text);word-break:break-all}
+.rfoot{display:flex;align-items:center;gap:8px;margin-top:auto}
+.rlink{font-size:11.5px;font-weight:600}
+.rtile .copy{margin-left:auto}
+
+/* ---------- counterparty guard ---------- */
+.grow{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+input[type=text],#verifyInput{
+  flex:1;min-width:220px;
+  background:var(--surface2);border:1px solid var(--line);
+  border-radius:10px;padding:10px 14px;
+  color:var(--text);font-size:13.5px;font-family:inherit;
+  outline:none;transition:border-color .15s ease;
+}
+#verifyInput:focus{border-color:var(--ind2)}
+.chipbtn{
+  font-size:11.5px;font-weight:700;color:var(--ind);
+  border:1px solid rgba(129,140,248,.4);background:rgba(99,102,241,.1);
+  border-radius:var(--r-pill);padding:8px 14px;
+}
+.chipbtn:hover{background:rgba(99,102,241,.2)}
+.verdict{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.vbadge{
+  font-size:20px;font-weight:800;letter-spacing:.06em;
+  padding:8px 20px;border-radius:var(--r-tile);
+}
+.vbadge.ALLOW{color:var(--em);background:rgba(52,211,153,.12);border:1px solid rgba(52,211,153,.4)}
+.vbadge.REVIEW{color:var(--amb);background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.4)}
+.vbadge.BLOCK{color:var(--rose);background:rgba(251,113,133,.1);border:1px solid rgba(251,113,133,.4)}
+.vmeta{color:var(--muted);font-size:12.5px}
+.reasons{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.rpill{
+  font-size:11.5px;font-weight:600;color:var(--muted);
+  border:1px solid var(--line);border-radius:var(--r-pill);padding:3px 10px;
+  background:var(--surface2);
+}
+.result{margin-top:14px}
+.flash{animation:impact .5s ease}
+@keyframes impact{0%{box-shadow:0 0 0 0 rgba(52,211,153,.45)}100%{box-shadow:0 0 0 14px rgba(52,211,153,0)}}
+.flash-ind{animation:impact-ind .5s ease}
+@keyframes impact-ind{0%{box-shadow:0 0 0 0 rgba(129,140,248,.5)}100%{box-shadow:0 0 0 14px rgba(129,140,248,0)}}
+
+/* ---------- x402 pipeline ---------- */
+.pipe{display:flex;align-items:center;gap:0;margin:16px 0 6px;flex-wrap:wrap}
+.step{display:flex;align-items:center;gap:8px}
+.step .sdisc{
+  width:26px;height:26px;border-radius:50%;
+  display:inline-flex;align-items:center;justify-content:center;
+  font-size:11px;font-weight:800;
+  border:1px solid var(--line);background:var(--surface2);color:var(--dim);
+  font-variant-numeric:tabular-nums;
+}
+.step .slabel{font-size:12px;font-weight:650;color:var(--dim);white-space:nowrap}
+.step.active .sdisc{border-color:rgba(251,191,36,.5);color:var(--amb);animation:pulse 1.4s infinite}
+.step.active .slabel{color:var(--amb)}
+.step.done .sdisc{border-color:rgba(52,211,153,.5);background:rgba(52,211,153,.12);color:var(--em)}
+.step.done .slabel{color:var(--em)}
+.slink{flex:1;min-width:18px;height:2px;background:var(--line);margin:0 10px;border-radius:2px}
+.slink.done{background:linear-gradient(90deg,var(--em2),var(--em))}
+.xpanel{
+  margin-top:14px;border:1px solid var(--line);border-radius:var(--r-tile);
+  background:var(--surface2);box-shadow:var(--sheen);padding:16px 18px;
+}
+.xpanel.warn{border-color:rgba(251,191,36,.35);background:rgba(251,191,36,.05)}
+.xpanel.good{border-color:rgba(52,211,153,.35);background:rgba(52,211,153,.06)}
+.xrow{display:grid;grid-template-columns:130px 1fr;gap:6px 14px;font-size:13px;margin-top:8px}
+.xrow .k{color:var(--dim);font-weight:600}
+.xrow .v{display:flex;align-items:center;gap:8px;flex-wrap:wrap;word-break:break-all}
+.intel{display:grid;gap:10px;margin-top:14px}
+.icard{
+  border:1px solid var(--line);border-radius:var(--r-tile);
+  background:var(--surface);padding:12px 14px;box-shadow:var(--sheen);
+}
+.iq{font-size:13.5px;font-weight:650;margin-bottom:8px}
+.irow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pill{
+  font-size:11px;font-weight:700;padding:2px 10px;border-radius:var(--r-pill);
+  border:1px solid var(--line);color:var(--muted);background:var(--surface2);
+}
+.pill.em{color:var(--em);border-color:rgba(52,211,153,.4)}
+.pill.no{color:var(--rose);border-color:rgba(251,113,133,.4)}
+.ich{font-size:11px;color:var(--dim);cursor:pointer}
+.ich:hover{color:var(--ind)}
+.banner{
+  margin-top:12px;padding:10px 14px;border-radius:var(--r-tile);
+  border:1px solid rgba(251,113,133,.4);background:rgba(251,113,133,.08);
+  color:var(--rose);font-size:13px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+}
+
+/* ---------- audit ---------- */
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.kpi{
+  border:1px solid var(--line);border-radius:var(--r-tile);
+  background:var(--surface2);box-shadow:var(--sheen);padding:12px 14px;
+}
+.kpi .kl{font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-bottom:6px}
+.kpi .kv-v{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;word-break:break-all;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.kpi .kv-v.mono{font-size:12px;font-weight:600}
+table{width:100%;border-collapse:collapse;margin-top:14px;font-size:12.5px}
+th{
+  text-align:left;color:var(--dim);font-size:10.5px;font-weight:700;
+  letter-spacing:.08em;text-transform:uppercase;
+  padding:8px 10px;border-bottom:1px solid var(--line);
+}
+td{padding:9px 10px;border-bottom:1px solid rgba(255,255,255,.05);vertical-align:middle}
+tr.opt td{background:rgba(251,191,36,.05)}
+.epill{
+  font-size:10.5px;font-weight:700;padding:2px 9px;border-radius:var(--r-pill);
+  border:1px solid var(--line);white-space:nowrap;
+}
+.epill.em{color:var(--em);border-color:rgba(52,211,153,.4);background:rgba(52,211,153,.08)}
+.epill.ind{color:var(--ind);border-color:rgba(129,140,248,.4);background:rgba(129,140,248,.08)}
+.epill.amb{color:var(--amb);border-color:rgba(251,191,36,.4);background:rgba(251,191,36,.08)}
+.epill.sl{color:var(--muted)}
+.hcell{
+  font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  font-variant-numeric:tabular-nums;font-size:11.5px;color:var(--muted);
+  background:none;border:none;padding:2px 4px;border-radius:6px;
+}
+.hcell:hover{color:var(--ind);background:rgba(99,102,241,.1)}
+
+/* ---------- details / pre ---------- */
+details{margin-top:12px}
+summary{
+  font-size:12px;font-weight:650;color:var(--muted);cursor:pointer;
+  padding:6px 0;user-select:none;
+}
+summary:hover{color:var(--ind)}
+pre{
+  background:#0A0F1B;border:1px solid var(--line);border-radius:var(--r-tile);
+  padding:14px;font-size:11.5px;line-height:1.55;
+  font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  overflow-x:auto;white-space:pre-wrap;word-break:break-word;
+  color:#c4cddf;margin-top:6px;max-height:340px;overflow-y:auto;
+}
+pre a{color:var(--ind)}
+.muted{color:var(--muted)}
+footer.site{
+  text-align:center;color:var(--dim);font-size:11.5px;
+  padding:26px 0 34px;letter-spacing:.02em;
+}
+#pinWrap{margin-top:14px}
+
+@media(max-width:840px){
+  .bento2{grid-template-columns:1fr}
+  .rtiles{grid-template-columns:1fr}
+  .kpis{grid-template-columns:1fr}
+  h1{font-size:26px}
+  .slink{min-width:10px;margin:0 6px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <a class="back" href="https://hackathon.creativegrace.tech/">← CG Research hackathons</a>
-  <h1 style="margin-top:10px">CG Research Evidence Agent</h1>
-  <p class="sub">Operated by <b style="color:var(--am)">Creative Grace Studios</b> · Encode Club × Concordium Trusted Agents</p>
 
-  <div class="card">
-    <div class="row"><span class="name">Verified by Concordium</span>
-      <span class="badge" id="badgeStatus"><span class="pulse"></span>Checking…</span></div>
-    <div class="muted" id="badgeDetail">Loading live badge status from the Concordium Agent Registry…</div>
+<header class="wrap">
+  <a class="back" href="https://hackathon.creativegrace.tech/">← CG Research hackathons</a>
+  <div class="hero-row">
+    <div>
+      <div class="eyebrow">Creative Grace Studios · Concordium Testnet</div>
+      <h1>CG Research Evidence Agent</h1>
+      <p class="lede">Live prediction-market intelligence with a verified on-chain identity, x402 CCD micropayments, and a tamper-evident EU AI Act audit trail.</p>
+    </div>
+    <div class="sync syncing" id="syncPill"><span class="sdot"></span><span id="syncLabel">Syncing live...</span></div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="card">
+    <div class="card-head">
+      <span class="card-title">Verified by Concordium</span>
+      <span class="badge" id="badgeStatus">…</span>
+      <span class="spacer"></span>
+      <span class="mono muted" id="checkScore"></span>
+    </div>
+    <div class="card-sub" id="badgeDetail">Loading live badge verification...</div>
+    <div class="bar" id="checkBar"></div>
+    <div class="grid-checks" id="checkGrid"></div>
+    <div id="checkDetail" hidden></div>
     <div id="pinWrap" hidden>
-      <button class="cta" id="pinBtn">Connect Wallet &amp; Pin Card Hash On-Chain →</button>
+      <div class="btn-row"><button class="cta" id="pinBtn">Connect Wallet &amp; Pin Card Hash On-Chain →</button></div>
       <pre id="pinLog" hidden></pre>
     </div>
+  </section>
+
+  <div class="bento2">
+    <section class="card">
+      <div class="card-head"><span class="card-title">Agent Registry</span></div>
+      <div class="kv">
+        <span class="k">Agent Card</span>
+        <span class="v"><a href="/.well-known/agent-card.json">/.well-known/agent-card.json</a><button class="copy" id="copyCardUrl" data-copy="">Copy</button></span>
+        <span class="k">Card SHA-256</span>
+        <span class="v"><span class="mono" id="cardHash">…</span><button class="copy" id="copyCardHash" data-copy="" hidden>Copy</button></span>
+        <span class="k">CIS-8004 Registry</span><span class="v mono" id="cis8004">…</span>
+        <span class="k">CIS-8 Key Registry</span><span class="v mono" id="cis8">…</span>
+        <span class="k">CCDExplorer</span><span class="v" id="explorer">…</span>
+        <span class="k">Concordium MCP Verify</span><span class="v mono" id="verifyUrl">…</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><span class="card-title">On-Chain Testnet Receipts</span><span class="badge ind">CCDExplorer</span></div>
+      <div class="rtiles">
+        <div class="rtile" id="tile-rcRegister">
+          <div class="rtop"><span class="dot sl" id="dot-rcRegister"></span>CIS-8004 Register</div>
+          <div class="rhash mono" id="rcRegister">Agent #1851 · loading…</div>
+          <div class="rfoot"><a class="rlink" id="link-rcRegister" target="_blank" rel="noopener" hidden>CCDExplorer ↗</a><button class="copy" id="copy-rcRegister" data-copy="" hidden>Copy</button></div>
+        </div>
+        <div class="rtile" id="tile-rcSetUri">
+          <div class="rtop"><span class="dot sl" id="dot-rcSetUri"></span>setAgentURI Hash Pin</div>
+          <div class="rhash mono" id="rcSetUri">Card hash pin · loading…</div>
+          <div class="rfoot"><a class="rlink" id="link-rcSetUri" target="_blank" rel="noopener" hidden>CCDExplorer ↗</a><button class="copy" id="copy-rcSetUri" data-copy="" hidden>Copy</button></div>
+        </div>
+        <div class="rtile" id="tile-rcX402">
+          <div class="rtop"><span class="dot sl" id="dot-rcX402"></span>Live x402 Payment</div>
+          <div class="rhash mono" id="rcX402">Pending live payment · click Pay 0.1 CCD below</div>
+          <div class="rfoot"><a class="rlink" id="link-rcX402" target="_blank" rel="noopener" hidden>CCDExplorer ↗</a><button class="copy" id="copy-rcX402" data-copy="" hidden>Copy</button></div>
+        </div>
+        <div class="rtile" id="tile-rcAnchor">
+          <div class="rtop"><span class="dot sl" id="dot-rcAnchor"></span>EU AI Act Audit Anchor</div>
+          <div class="rhash mono" id="rcAnchor">Pending on-chain anchor · click Anchor Audit Root below</div>
+          <div class="rfoot"><a class="rlink" id="link-rcAnchor" target="_blank" rel="noopener" hidden>CCDExplorer ↗</a><button class="copy" id="copy-rcAnchor" data-copy="" hidden>Copy</button></div>
+        </div>
+      </div>
+    </section>
   </div>
 
-  <div class="card">
-    <div class="row"><span class="name">Agent Registry</span><span class="tag">ERC-8004 / CIS-8004</span></div>
-    <div class="kv">
-      <span class="k">Agent Card</span><span class="v"><a href="/.well-known/agent-card.json">/.well-known/agent-card.json</a></span>
-      <span class="k">Card SHA-256</span><span class="v mono" id="cardHash">…</span>
-      <span class="k">CIS-8004 Registry</span><span class="v mono" id="cis8004">…</span>
-      <span class="k">CIS-8 Key Registry</span><span class="v mono" id="cis8">…</span>
-      <span class="k">Explorer</span><span class="v" id="explorer">…</span>
-      <span class="k">Concordium MCP Verify</span><span class="v mono" id="verifyUrl">…</span>
+  <section class="card">
+    <div class="card-head">
+      <span class="card-title">Verify Any Concordium Badge / Account</span>
+      <span class="badge ind">Counterparty Guard</span>
     </div>
-  </div>
-
-  <div class="card">
-    <div class="row"><span class="name">On-Chain Testnet Receipts</span><span class="tag">CCDExplorer</span></div>
-    <div class="kv">
-      <span class="k">CIS-8004 register</span><span class="v" id="rcRegister">Agent #1851 · loading…</span>
-      <span class="k">setAgentURI pin</span><span class="v" id="rcSetUri">Card hash pin · loading…</span>
-      <span class="k">Latest x402 payment</span><span class="v" id="rcX402">Pending live payment — click Pay 0.1 CCD below</span>
-      <span class="k">Latest audit anchor</span><span class="v" id="rcAnchor">Pending on-chain anchor — click Anchor Audit Root below</span>
+    <div class="card-sub">Paste a Concordium account address or badge token id to check it against the live Agent Registry before trusting or paying it.</div>
+    <div class="grow">
+      <input id="verifyInput" type="text" placeholder="JyP9V11Lg7nmAr7pd1FjR" spellcheck="false">
+      <button class="chipbtn" id="chip1851">Agent #1851</button>
+      <button class="cta" id="verifyBtn">Verify →</button>
     </div>
-  </div>
+    <div class="result" id="policyOut" hidden></div>
+    <details><summary>View Raw JSON</summary><pre id="verifyOut" hidden></pre></details>
+  </section>
 
-  <div class="card">
-    <div class="row"><span class="name">Verify Any Concordium Badge / Account</span></div>
-    <div class="muted">Paste a Concordium account address or badge token id to check it against the live Agent Registry.</div>
-    <div class="row" style="margin-top:12px;justify-content:flex-start">
-      <input id="verifyInput" placeholder="JyP9V11Lg7nmAr7pd1FjR" spellcheck="false">
-      <button class="cta" id="verifyBtn" style="margin-top:0">Verify →</button>
+  <section class="card">
+    <div class="card-head">
+      <span class="card-title">x402 Payment Protocol</span>
+      <span class="badge ind">HTTP 402 · CCD micropayments</span>
     </div>
-    <div id="policyOut" hidden style="margin-top:12px"></div>
-    <pre id="verifyOut" hidden></pre>
-  </div>
-
-  <div class="card">
-    <div class="row"><span class="name">x402 Payment Protocol</span><span class="tag">HTTP 402 · CCD micropayments</span></div>
-    <div class="muted">The <span style="font-family:monospace">/api/concordium/x402/evidence</span> endpoint gates verified intelligence behind a Concordium CCD micropayment. Inspect the live 402 challenge, then pay with Concordium Wallet for Web to unlock the evidence feed.</div>
-    <div class="row" style="justify-content:flex-start">
+    <div class="card-sub">The <span class="mono">/api/concordium/x402/evidence</span> endpoint gates verified intelligence behind a Concordium CCD micropayment, verified on-chain.</div>
+    <div class="pipe" id="pipe">
+      <div class="step" id="step1"><span class="sdisc">1</span><span class="slabel">HTTP 402 Challenge</span></div>
+      <div class="slink" id="link12"></div>
+      <div class="step" id="step2"><span class="sdisc">2</span><span class="slabel">Wallet / Proof</span></div>
+      <div class="slink" id="link23"></div>
+      <div class="step" id="step3"><span class="sdisc">3</span><span class="slabel">On-Chain Finality</span></div>
+      <div class="slink" id="link34"></div>
+      <div class="step" id="step4"><span class="sdisc">4</span><span class="slabel">HTTP 200 Unlocked</span></div>
+    </div>
+    <div class="btn-row">
       <button class="cta amber" id="x402Btn">1. Inspect HTTP 402 Challenge →</button>
       <button class="cta" id="x402PayBtn">2. Pay 0.1 CCD (Testnet) &amp; Unlock Evidence →</button>
-      <button class="cta" id="x402ReplayBtn" hidden>Verify Recorded Testnet x402 Receipt →</button>
+      <button class="cta ghost" id="x402ReplayBtn" hidden>Verify Recorded Testnet x402 Receipt →</button>
     </div>
-    <pre id="x402Out" hidden></pre>
-  </div>
+    <div id="x402Banner" class="banner" hidden></div>
+    <div id="x402Panel"></div>
+    <pre id="payLog" hidden></pre>
+    <details><summary>View Raw JSON</summary><pre id="x402Out" hidden></pre></details>
+  </section>
 
-  <div class="card">
-    <div class="row"><span class="name">EU AI Act Tamper-Evident Audit Trail</span>
-      <span class="badge" id="chainBadge">…</span></div>
-    <div class="kv">
-      <span class="k">Total entries</span><span class="v" id="auditTotal">…</span>
-      <span class="k">Latest chain hash</span><span class="v mono" id="auditHash">…</span>
-      <span class="k">Latest On-Chain Anchor</span><span class="v mono" id="auditAnchor">…</span>
+  <section class="card">
+    <div class="card-head">
+      <span class="card-title">EU AI Act Tamper-Evident Audit Trail</span>
+      <span class="badge" id="chainBadge">…</span>
     </div>
-    <button class="cta" id="anchorBtn">Anchor Audit Root On-Chain (Testnet Memo) →</button>
+    <div class="kpis">
+      <div class="kpi"><div class="kl">Total Entries</div><div class="kv-v" id="auditTotal">…</div></div>
+      <div class="kpi"><div class="kl">Latest Chain Hash</div><div class="kv-v mono"><span id="auditHash">…</span><button class="copy" id="copyAuditHash" data-copy="" hidden>Copy</button></div></div>
+      <div class="kpi"><div class="kl">Latest On-Chain Anchor</div><div class="kv-v mono" id="auditAnchor">…</div></div>
+    </div>
+    <div class="btn-row"><button class="cta" id="anchorBtn">Anchor Audit Root On-Chain (Testnet Memo) →</button></div>
     <pre id="anchorLog" hidden></pre>
     <table id="auditTable" hidden>
       <thead><tr><th>#</th><th>Event</th><th>Summary</th><th>Hash</th></tr></thead>
       <tbody id="auditBody"></tbody>
     </table>
-  </div>
+    <button class="cta ghost sm" id="auditToggle" hidden>Show all entries</button>
+  </section>
 
-  <footer>cg-research · hackathon.creativegrace.tech · Concordium testnet</footer>
-</div>
+</main>
+
+<footer class="wrap site">cg-research · hackathon.creativegrace.tech · Concordium testnet</footer>
+
 <script>
+const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const show=(id,obj)=>{const el=document.getElementById(id);el.hidden=false;el.textContent=typeof obj==='string'?obj:JSON.stringify(obj,null,2);};
+const show=(id,obj)=>{const el=$(id);el.hidden=false;el.textContent=typeof obj==='string'?obj:JSON.stringify(obj,null,2);};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const shortHash=(h,n=14)=>h?String(h).slice(0,n)+'…':'';
 let lastStatus=null;
 const ccdTx=h=>'https://ccdexplorer.io/testnet/transaction/'+h;
-const setLink=(id,hash,label)=>{const el=document.getElementById(id);if(!hash||!el)return;el.innerHTML='<a href="'+esc(ccdTx(hash))+'" target="_blank" rel="noopener">'+esc(label||String(hash).slice(0,16)+'…')+'</a>';};
-// Encode a short UTF-8 string as a CBOR text string for DataBlob memos.
+const ORIGIN=location.origin;
+
+// ---- 1-click copy buttons ----
+async function copyText(t,btn){
+  try{await navigator.clipboard.writeText(t);}
+  catch{const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy')}catch(e){}ta.remove();}
+  if(btn){const o=btn.textContent;btn.textContent='Copied';btn.classList.add('ok');setTimeout(()=>{btn.textContent=o;btn.classList.remove('ok')},1400);}
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-copy]');
+  if(b&&b.dataset.copy)copyText(b.dataset.copy,b);
+});
+
+// ---- CBOR text memo for DataBlob ----
 const cborMemo=(sdk,str)=>{
   const bytes=new TextEncoder().encode(str);
   const head=bytes.length<24?[0x60+bytes.length]:[0x78,bytes.length];
@@ -135,104 +529,272 @@ const cborMemo=(sdk,str)=>{
   return new sdk.DataBlob(out.buffer);
 };
 
-async function loadStatus(){
-  try{
-    const s=await (await fetch('/api/concordium/status')).json();
-    lastStatus=s;
-    const b=document.getElementById('badgeStatus');
-    const d=document.getElementById('badgeDetail');
-    const pinWrap=document.getElementById('pinWrap');
-    if(s.badgeCheck&&s.badgeCheck.badge_valid===true){
-      b.className='badge live';b.innerHTML='<span class="pulse"></span>Live · Verified';
-      d.textContent='Badge '+(s.badge||'')+' is valid on Concordium '+(s.network||'')+'.';
-      pinWrap.hidden=true;
-    }else if(s.badge){
-      b.className='badge planned';b.textContent='Badge set';
-      const checks=s.badgeCheck&&s.badgeCheck.checks;
-      if(checks){
-        const entries=Array.isArray(checks)?checks.map((v,i)=>['check_'+(i+1),v]):Object.entries(checks);
-        const passed=entries.filter(([,v])=>v===true||(v&&typeof v==='object'&&(v.passed===true||v.ok===true))).length;
-        const issues=entries
-          .filter(([,v])=>!(v===true||(v&&typeof v==='object'&&(v.passed===true||v.ok===true))))
-          .map(([k,v])=>(v&&typeof v==='object'&&(v.message||v.error))||k)
-          .join('; ');
-        d.textContent='Badge '+s.badge+' — '+passed+'/'+entries.length+' checks passed ('+(issues||s.liveCheckError||'pending on-chain hash pin')+').';
-      }else{
-        d.textContent='Badge '+s.badge+' — '+(s.liveCheckError||'pending on-chain hash pin')+'.';
-      }
-      pinWrap.hidden=false;
-    }else{
-      b.className='badge planned';b.textContent='Unregistered';
-      d.textContent='No CONCORDIUM_AGENT_BADGE configured — running in public demo mode.';
-      pinWrap.hidden=true;
-    }
-    document.getElementById('cardHash').textContent=s.cardSha256||'—';
-    const c=s.contracts||{};
-    document.getElementById('cis8004').textContent=c.cis8004?('<'+c.cis8004.index+','+c.cis8004.subindex+'> '+s.network):'—';
-    document.getElementById('cis8').textContent=c.cis8?('<'+c.cis8.index+','+c.cis8.subindex+'> '+s.network):'—';
-    document.getElementById('explorer').innerHTML=s.explorerUrl?('<a href="'+esc(s.explorerUrl)+'" rel="noopener">'+esc(s.explorerUrl)+'</a>'):'—';
-    document.getElementById('verifyUrl').innerHTML=s.verifyUrl?('<a href="'+esc(s.verifyUrl)+'" rel="noopener">'+esc(s.verifyUrl)+'</a>'):'—';
-    // On-Chain Testnet Receipts
-    const p=s.onChainProofs||{};
-    setLink('rcRegister',p.registerTxHash,'Agent #1851 · '+String(p.registerTxHash||'').slice(0,12)+'…');
-    setLink('rcSetUri',p.setAgentUriTxHash,'card hash · '+String(p.setAgentUriTxHash||'').slice(0,12)+'…');
-    if(s.latestX402Receipt&&s.latestX402Receipt.txHash)
-      setLink('rcX402',s.latestX402Receipt.txHash,String(s.latestX402Receipt.txHash).slice(0,16)+'…');
-    if(s.latestAuditAnchor&&s.latestAuditAnchor.txHash)
-      setLink('rcAnchor',s.latestAuditAnchor.txHash,'root '+String(s.latestAuditAnchor.anchoredRootHash||'').slice(0,12)+'…');
-    document.getElementById('x402ReplayBtn').hidden=!(s.latestX402Receipt&&s.latestX402Receipt.txHash);
-  }catch(e){
-    document.getElementById('badgeDetail').textContent='Failed to load status.';
-  }
-}
+// ---- SWR cache ----
+const CACHE={status:'cg_ccd_status_v2',audit:'cg_ccd_audit_v2'};
+const cacheGet=k=>{try{const v=JSON.parse(localStorage.getItem(k)||'null');return v&&v.d!==undefined?v.d:null}catch(e){return null}};
+const cacheSet=(k,d)=>{try{localStorage.setItem(k,JSON.stringify({t:Date.now(),d}))}catch(e){}};
 
-async function loadAudit(){
-  try{
-    const a=await (await fetch('/api/concordium/audit')).json();
-    const b=document.getElementById('chainBadge');
-    if(a.chainValid){b.className='badge live';b.innerHTML='<span class="pulse"></span>Chain Verified';}
-    else{b.className='badge bad';b.textContent='Broken @ #'+(a.brokenAtId??'?');}
-    document.getElementById('auditTotal').textContent=a.totalEntries??0;
-    document.getElementById('auditHash').textContent=a.latestHash||'—';
-    const an=document.getElementById('auditAnchor');
-    const la=a.latestAnchor;
-    if(la&&la.payload&&la.payload.txHash){
-      const href=la.payload.explorerUrl||ccdTx(la.payload.txHash);
-      an.innerHTML='<a href="'+esc(href)+'" target="_blank" rel="noopener">'+esc(String(la.payload.anchoredRootHash||'').slice(0,16))+'… ↗</a>';
-    }else an.textContent='Not anchored on-chain yet';
-    const t=document.getElementById('auditTable'),tb=document.getElementById('auditBody');
-    if(a.entries&&a.entries.length){
-      t.hidden=false;
-      tb.innerHTML=a.entries.map(e=>'<tr><td class="mono">'+e.id+'</td><td>'+esc(e.eventType)+'</td><td>'+esc(e.summary)+'</td><td class="mono">'+esc(e.entryHash.slice(0,12))+'…</td></tr>').join('');
-    }
-  }catch(e){document.getElementById('auditTotal').textContent='error';}
+function setSync(mode){
+  const p=$('syncPill'),l=$('syncLabel');
+  p.className='sync '+(mode==='live'?'live':mode==='stale'?'stale':mode==='err'?'err':'syncing');
+  if(mode==='live')l.textContent='Live · Synced';
+  else if(mode==='stale')l.textContent='Showing cached snapshot · Retry';
+  else if(mode==='err')l.textContent='Connection failed';
+  else l.textContent='Syncing live...';
 }
+$('syncPill').addEventListener('click',()=>{if($('syncPill').classList.contains('stale')){setSync('sync');loadStatus(false);loadAudit(false);}});
 
-document.getElementById('verifyBtn').addEventListener('click',async()=>{
-  const id=document.getElementById('verifyInput').value.trim()||document.getElementById('verifyInput').placeholder;
-  if(!id)return;
-  const po=document.getElementById('policyOut');po.hidden=true;
-  try{
-    const v=await (await fetch('/api/concordium/verify-badge?id='+encodeURIComponent(id))).json();
-    if(v.policy&&v.policy.decision){
-      const cls=v.policy.decision==='ALLOW'?'live':v.policy.decision==='REVIEW'?'planned':'bad';
-      po.hidden=false;
-      po.innerHTML='<span class="badge '+cls+'">Counterparty Guard · '+esc(v.policy.decision)+'</span> <span class="muted">'+esc((v.policy.reasons||[]).join(' · '))+'</span>';
-    }
-    show('verifyOut',v);
-  }
-  catch(e){show('verifyOut','Request failed: '+e);}
+// ---- Verified check matrix ----
+const CHECK_LABELS={
+  on_chain_agent_found:'Agent On-Chain',status_active:'Status Active',
+  has_agent_uri:'Agent URI Set',card_fetched:'Card Reachable',
+  hash_matches_on_chain:'SHA-256 Match',badge_present:'Badge Present',
+  badge_well_formed:'Badge Format',token_address_matches:'Token Match',
+  owner_matches:'Owner Verified',contracts_match:'Contracts Match',
+  verify_present:'Verify Field',extension_conformant:'A2A Extension',
+  verification_present:'Verify Metadata',verify_url_matches:'Verify URL',
+};
+const humanize=k=>k.replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
+const boolKeys=checks=>Object.keys(checks||{}).filter(k=>typeof checks[k]==='boolean');
+const orderKeys=checks=>{
+  const order=Object.keys(CHECK_LABELS),bool=boolKeys(checks);
+  return order.filter(k=>bool.includes(k)).concat(bool.filter(k=>!order.includes(k)));
+};
+function renderSkeletonChecks(){
+  $('checkGrid').innerHTML=Array.from({length:14},()=>'<div class="tile skel"></div>').join('');
+  $('checkBar').innerHTML=Array.from({length:14},()=>'<i></i>').join('');
+}
+function renderBar(passed,total,failed){
+  const bar=$('checkBar');
+  if(bar.children.length!==total)bar.innerHTML=Array.from({length:total},()=>'<i></i>').join('');
+  [...bar.children].forEach((el,i)=>{el.className=i<passed?'on':i<passed+(failed||0)?'off':'';});
+}
+const CHECK_VALUE={
+  on_chain_agent_found:b=>'registry token id: '+(((b||{}).on_chain||{}).token_id??(b||{}).token_id??'1851'),
+  status_active:b=>'on-chain status: '+((((b||{}).on_chain||{}).status)||'Active'),
+  has_agent_uri:b=>'agent_uri: '+((((b||{}).on_chain||{}).agent_uri)||'set on-chain'),
+  card_fetched:()=>'GET /.well-known/agent-card.json · HTTP 200',
+  hash_matches_on_chain:()=>'card_sha256 === on_chain.metadata_hash_hex',
+  badge_present:()=>'badge field present in Agent Card extensions',
+  badge_well_formed:()=>'base58 token id · valid format',
+  token_address_matches:()=>'cis-2 token address matches registry record',
+  owner_matches:b=>{const o=(((b||{}).on_chain||{}).owner)||(((b||{}).owner)||'');return o?o.slice(0,6)+'…'+o.slice(-5):'owner account verified'},
+  contracts_match:()=>'CIS-8004 <12802,0> · CIS-8 <1281,0>',
+  verify_present:()=>'verification section present in card',
+  extension_conformant:()=>'concordium-badge/v1 A2A extension conforms',
+  verification_present:()=>'verification metadata present',
+  verify_url_matches:()=>'verify URL matches registry endpoint',
+};
+let selCheck=null;
+function renderChecks(checks){
+  const grid=$('checkGrid');
+  const keys=orderKeys(checks);
+  if(!keys.length){grid.innerHTML='<div class="muted" style="grid-column:1/-1;padding:8px 2px">No check details returned yet.</div>';renderBar(0,14,0);$('checkScore').textContent='';return;}
+  const passed=keys.filter(k=>checks[k]===true).length;
+  const failed=keys.filter(k=>checks[k]===false).length;
+  renderBar(passed,keys.length,failed);
+  $('checkScore').textContent=passed+' / '+keys.length+' checks passed';
+  grid.innerHTML=keys.map((k,i)=>
+    '<button class="tile chk" data-k="'+esc(k)+'" style="animation-delay:'+Math.min(i*20,300)+'ms">'+
+    '<span class="cdot '+(checks[k]===true?'em':'rs')+'"></span>'+
+    '<span>'+esc(CHECK_LABELS[k]||humanize(k))+'</span></button>'
+  ).join('');
+  selCheck=null;$('checkDetail').hidden=true;
+}
+$('checkGrid').addEventListener('click',e=>{
+  const b=e.target.closest('.chk');if(!b)return;
+  const k=b.dataset.k;
+  const checks=(lastStatus&&lastStatus.badgeCheck&&lastStatus.badgeCheck.checks)||{};
+  if(selCheck===k){selCheck=null;$('checkDetail').hidden=true;b.classList.remove('sel');return;}
+  selCheck=k;
+  document.querySelectorAll('.chk.sel').forEach(el=>el.classList.remove('sel'));
+  b.classList.add('sel');
+  const ok=checks[k]===true;
+  const val=(CHECK_VALUE[k]||(()=>'registry check: '+k))(lastStatus&&lastStatus.badgeCheck);
+  $('checkDetail').innerHTML='<span class="dk mono">'+esc(k)+'</span>'+
+    '<span class="dpill '+(ok?'pass':'fail')+'">'+(ok?'PASS':'FAIL')+'</span>'+
+    '<span class="dv mono">'+esc(val)+'</span>';
+  $('checkDetail').hidden=false;
 });
 
-const pinLog=(msg)=>{const el=document.getElementById('pinLog');el.hidden=false;el.appendChild(document.createTextNode((el.textContent?'\n':'')+msg));};
+// ---- Receipt tiles ----
+function setRc(id,o){
+  const el=$(id),tile=el.closest('.rtile');
+  const dot=$('dot-'+id),link=$('link-'+id),cp=$('copy-'+id);
+  if(o.hash){
+    el.textContent=(o.pending?'Pending on-chain · ':'')+shortHash(o.hash,18);
+    el.title=o.hash;
+    link.hidden=false;link.href=o.link||ccdTx(o.hash);
+    cp.hidden=false;cp.dataset.copy=o.hash;
+    dot.className='dot '+(o.pending?'am':'em');
+  }else{
+    el.textContent=o.pendingText||'loading…';el.title='';
+    link.hidden=true;cp.hidden=true;
+    dot.className='dot '+(o.pendingText?'am':'sl');
+  }
+}
+function renderReceipts(s){
+  const p=(s&&s.onChainProofs)||{};
+  setRc('rcRegister',{hash:p.registerTxHash});
+  setRc('rcSetUri',{hash:p.setAgentUriTxHash});
+  const xr=s&&s.latestX402Receipt;
+  if(xr&&xr.txHash)setRc('rcX402',{hash:xr.txHash,pending:!!xr.pending,link:xr.explorerUrl});
+  else setRc('rcX402',{pendingText:'Pending live payment · click Pay 0.1 CCD below'});
+  const an=s&&s.latestAuditAnchor;
+  if(an&&an.txHash)setRc('rcAnchor',{hash:an.txHash,pending:!!an.pending,link:an.explorerUrl});
+  else setRc('rcAnchor',{pendingText:'Pending on-chain anchor · click Anchor Audit Root below'});
+}
 
+// ---- Status render ----
+function renderStatus(s){
+  lastStatus=s;
+  const b=$('badgeStatus'),d=$('badgeDetail'),pinWrap=$('pinWrap');
+  const checks=(s.badgeCheck&&s.badgeCheck.checks)||{};
+  if(s.badgeCheck&&s.badgeCheck.badge_valid===true){
+    b.className='badge live';b.innerHTML='<span class="pulse"></span>Live · Verified';
+    const keys=orderKeys(checks);
+    d.textContent='Badge '+s.badge+' · '+keys.filter(k=>checks[k]===true).length+'/'+keys.length+' registry checks passing';
+    pinWrap.hidden=true;
+    renderChecks(checks);
+  }else if(s.badge){
+    b.className='badge plan';b.textContent='Badge Pending';
+    const keys=orderKeys(checks);
+    const passed=keys.filter(k=>checks[k]===true).length;
+    const issues=(s.badgeCheck&&s.badgeCheck.issues)||[];
+    const msgs=(Array.isArray(issues)?issues:[]).map(String).slice(0,2).join('; ');
+    d.textContent='Badge '+s.badge+' · '+passed+'/'+keys.length+' checks passed ('+(msgs||s.liveCheckError||'pending on-chain hash pin')+').';
+    pinWrap.hidden=false;
+    renderChecks(keys.length?checks:{});
+  }else{
+    b.className='badge bad';b.textContent='Not Configured';
+    d.textContent=s.liveCheckError||'Set CONCORDIUM_AGENT_BADGE to enable live verification.';
+    pinWrap.hidden=true;
+    renderChecks({});
+  }
+  $('cardHash').textContent=s.cardSha256||'-';
+  const chBtn=$('copyCardHash');
+  if(s.cardSha256){chBtn.hidden=false;chBtn.dataset.copy=s.cardSha256;}
+  const cuBtn=$('copyCardUrl');cuBtn.dataset.copy=ORIGIN+'/.well-known/agent-card.json';
+  const c=s.contracts||{};
+  $('cis8004').textContent=c.cis8004?('<'+c.cis8004.index+','+c.cis8004.subindex+'> '+s.network):'-';
+  $('cis8').textContent=c.cis8?('<'+c.cis8.index+','+c.cis8.subindex+'> '+s.network):'-';
+  $('explorer').innerHTML=s.explorerUrl?('<a href="'+esc(s.explorerUrl)+'" rel="noopener" target="_blank">'+esc(s.explorerUrl)+'</a>'):'-';
+  $('verifyUrl').innerHTML=s.verifyUrl?('<a href="'+esc(s.verifyUrl)+'" rel="noopener" target="_blank">'+esc(s.verifyUrl)+'</a>'):'-';
+  renderReceipts(s);
+  $('x402ReplayBtn').hidden=!(s.latestX402Receipt&&s.latestX402Receipt.txHash);
+}
+
+// ---- Audit render ----
+const EPILL=t=>t==='x402_payment_verified'?'em':t==='audit_root_anchored'?'ind':t==='evidence_verdict'?'amb':'sl';
+let auditEntries=[];
+let auditShowAll=false;
+function renderAuditRows(){
+  const tb=$('auditBody'),t=$('auditTable'),tg=$('auditToggle');
+  if(!auditEntries.length){t.hidden=true;tg.hidden=true;return;}
+  t.hidden=false;
+  const rows=auditShowAll?auditEntries:auditEntries.slice(0,8);
+  tb.innerHTML=rows.map(e=>'<tr><td class="mono">'+e.id+'</td>'+
+    '<td><span class="epill '+EPILL(e.eventType)+'">'+esc(e.eventType)+'</span></td>'+
+    '<td>'+esc(e.summary)+'</td>'+
+    '<td><button class="hcell" data-copy="'+esc(e.entryHash)+'" title="Click to copy full hash">'+esc(shortHash(e.entryHash,12))+'</button></td></tr>').join('');
+  if(auditEntries.length>8){tg.hidden=false;tg.textContent=auditShowAll?'Show less':'Show all '+auditEntries.length+' entries';}
+  else tg.hidden=true;
+}
+$('auditToggle').addEventListener('click',()=>{auditShowAll=!auditShowAll;renderAuditRows();});
+function renderAudit(a){
+  const b=$('chainBadge');
+  if(a.chainValid){b.className='badge live';b.innerHTML='<span class="pulse"></span>Chain Verified';}
+  else{b.className='badge bad';b.textContent='Broken @ #'+(a.brokenAtId??'?');}
+  $('auditTotal').textContent=a.totalEntries??0;
+  $('auditHash').textContent=a.latestHash?shortHash(a.latestHash,20):'-';
+  const hBtn=$('copyAuditHash');
+  if(a.latestHash){hBtn.hidden=false;hBtn.dataset.copy=a.latestHash;}
+  const an=$('auditAnchor'),la=a.latestAnchor;
+  if(la&&la.payload&&la.payload.txHash){
+    const href=la.payload.explorerUrl||ccdTx(la.payload.txHash);
+    an.innerHTML='<a href="'+esc(href)+'" target="_blank" rel="noopener">'+esc(shortHash(la.payload.anchoredRootHash||'',14))+' ↗</a>';
+  }else an.textContent='Not anchored on-chain yet';
+  auditEntries=a.entries||[];
+  renderAuditRows();
+}
+
+// ---- SWR loaders ----
+async function loadStatus(useCache=true){
+  const cached=useCache?cacheGet(CACHE.status):null;
+  if(cached){setSync('sync');renderStatus(cached);}
+  try{
+    const s=await (await fetch('/api/concordium/status')).json();
+    cacheSet(CACHE.status,s);renderStatus(s);setSync('live');
+  }catch(e){
+    if(cached)setSync('stale');
+    else{setSync('err');$('badgeDetail').textContent='Failed to load status.';}
+  }
+}
+async function loadAudit(useCache=true){
+  const cached=useCache?cacheGet(CACHE.audit):null;
+  if(cached)renderAudit(cached);
+  try{
+    const a=await (await fetch('/api/concordium/audit')).json();
+    cacheSet(CACHE.audit,a);renderAudit(a);
+  }catch(e){if(!cached)$('auditTotal').textContent='error';}
+}
+
+// ---- Counterparty Guard ----
+const curVerifyId=()=>$('verifyInput').value.trim()||$('verifyInput').placeholder;
+let vbCache={id:null,t:0,res:null};
+async function fetchVerify(id){
+  const r=await fetch('/api/concordium/verify-badge?id='+encodeURIComponent(id));
+  return{status:r.status,body:await r.json()};
+}
+async function prefetchVerify(){
+  const id=curVerifyId();
+  if(vbCache.id===id&&Date.now()-vbCache.t<15000)return;
+  try{vbCache={id,t:Date.now(),res:await fetchVerify(id)};}catch(e){}
+}
+const verifyBtn=$('verifyBtn');
+verifyBtn.addEventListener('mouseenter',prefetchVerify);
+verifyBtn.addEventListener('focus',prefetchVerify);
+$('chip1851').addEventListener('click',()=>{$('verifyInput').value='JyP9V11Lg7nmAr7pd1FjR';prefetchVerify();});
+verifyBtn.addEventListener('click',async()=>{
+  const id=curVerifyId();if(!id)return;
+  const po=$('policyOut');po.hidden=true;
+  verifyBtn.disabled=true;const old=verifyBtn.textContent;verifyBtn.textContent='Verifying...';
+  try{
+    const res=(vbCache.id===id&&Date.now()-vbCache.t<15000)?vbCache.res:await fetchVerify(id);
+    vbCache={id,t:Date.now(),res};
+    await sleep(80);
+    const v=res.body;
+    if(v.policy&&v.policy.decision){
+      const checks=v.checks||{};
+      const bkeys=boolKeys(checks);
+      const pcount=bkeys.filter(k=>checks[k]===true).length;
+      const meta=bkeys.length?pcount+'/'+bkeys.length+' checks':'registry verdict';
+      po.hidden=false;
+      po.classList.remove('flash-ind');void po.offsetWidth;po.classList.add('flash-ind');
+      po.innerHTML='<div class="verdict"><span class="vbadge '+esc(v.policy.decision)+'">'+esc(v.policy.decision)+'</span>'+
+        '<span class="vmeta mono">'+esc(meta)+'</span></div>'+
+        ((v.policy.reasons||[]).length?'<div class="reasons">'+v.policy.reasons.map(r=>'<span class="rpill">'+esc(r)+'</span>').join('')+'</div>':'');
+    }else{
+      po.hidden=false;
+      po.innerHTML='<div class="verdict"><span class="vbadge BLOCK">'+esc(res.status===200?'UNKNOWN':'HTTP '+res.status)+'</span></div>';
+    }
+    show('verifyOut',v);
+  }catch(e){
+    po.hidden=false;
+    po.innerHTML='<div class="banner"><span>Verification request failed: '+esc(e&&e.message?e.message:e)+'</span><button class="cta sm" id="verifyRetry">Retry</button></div>';
+    $('verifyRetry').addEventListener('click',()=>{vbCache.t=0;verifyBtn.click();});
+  }finally{
+    verifyBtn.disabled=false;verifyBtn.textContent=old;
+  }
+});
+
+// ---- wallet helpers ----
+const pinLog=(msg)=>{const el=$('pinLog');el.hidden=false;el.appendChild(document.createTextNode((el.textContent?'\n':'')+msg));};
 const detectProvider=(ms=3000)=>new Promise(res=>{
   if(window.concordium)return res(window.concordium);
   const t=setTimeout(()=>res(undefined),ms);
   window.addEventListener('concordium#initialized',()=>{clearTimeout(t);res(window.concordium);},{once:true});
 });
-
-// Shared wallet connect: detect extension, connect account, verify chain.
 const connectWallet=async()=>{
   const provider=await detectProvider(3000);
   if(!provider)throw new Error('Concordium Wallet extension not detected. Check Chrome extension site access (allow on all sites / hackathon.creativegrace.tech) and refresh.');
@@ -248,24 +810,22 @@ const connectWallet=async()=>{
     const chain=await provider.getSelectedChain();
     const genesis=typeof chain==='string'?chain:(chain&&(chain.genesisHash||chain.genesis_hash||chain.id))||'';
     if(genesis&&!/^4221332d34e1694168c2a0c0b3fd0f27|^9dd9ca4d19e9393877d2c44b70f89acb/.test(String(genesis)))
-      throw new Error('wallet is on an unknown chain — switch to Concordium testnet');
+      throw new Error('wallet is on an unknown chain · switch to Concordium testnet');
   }
   return {provider,account};
 };
 
-document.getElementById('pinBtn').addEventListener('click',async()=>{
-  const log=document.getElementById('pinLog');log.hidden=false;log.textContent='';
+// ---- pin card hash flow ----
+$('pinBtn').addEventListener('click',async()=>{
+  const log=$('pinLog');log.hidden=false;log.textContent='';
   try{
     pinLog('Connecting Concordium Wallet for Web…');
     const {provider,account}=await connectWallet();
-
     const data=await (await fetch('/api/concordium/pin-payload')).json();
     if(!data.ok)throw new Error(data.message||data.error||'pin-payload failed');
-
     if(data.ownerAccount&&String(account).toLowerCase()!==String(data.ownerAccount).toLowerCase()){
       throw new Error('connected account does not match agent owner '+data.ownerAccount);
     }
-
     const built=data.payload||{};
     pinLog('Pinning card SHA-256 '+data.cardSha256.slice(0,16)+'… on-chain…');
     const sdk=await import('https://esm.sh/@concordium/web-sdk@12.0.2');
@@ -274,56 +834,137 @@ document.getElementById('pinBtn').addEventListener('click',async()=>{
       sdk.AccountTransactionType.Update,
       {
         amount:sdk.CcdAmount.zero(),
-        address:sdk.ContractAddress.create(
-          built.contract_address.index,
-          built.contract_address.subindex,
-        ),
+        address:sdk.ContractAddress.create(built.contract_address.index,built.contract_address.subindex),
         receiveName:sdk.ReceiveName.fromString(built.receive_name),
-        maxContractExecutionEnergy:sdk.Energy.create(
-          built.suggested_energy||30000,
-        ),
+        maxContractExecutionEnergy:sdk.Energy.create(built.suggested_energy||30000),
       },
       built.parameter_json,
       {type:'module',value:data.schemaBase64},
     );
     pinLog('Transaction submitted: '+tx);
-    const scan='https://testnet.ccdscan.io/?dcount=1&dentity=transaction&dhash='+tx;
-    pinLog('CCDScan: '+scan);
-    const link=document.createElement('a');link.href=scan;link.target='_blank';link.rel='noopener';link.textContent='Open in CCDScan ↗';
-    log.appendChild(document.createTextNode('\n'));log.appendChild(link);
-
-    pinLog('Waiting for badge to go Live…');
+    const a=document.createElement('a');
+    a.href='https://testnet.ccdscan.io/?dcount=1&dentity=transaction&dhash='+tx;
+    a.target='_blank';a.rel='noopener';a.textContent='View on CCDScan ↗';
+    log.appendChild(document.createTextNode('\n'));log.appendChild(a);
     for(let i=0;i<25;i++){
-      await new Promise(r=>setTimeout(r,4000));
+      await sleep(4000);
       const s=await (await fetch('/api/concordium/status')).json();
-      if(s.badgeCheck&&s.badgeCheck.badge_valid===true){
-        pinLog('Badge is now Live · Verified!');
-        loadStatus();
-        return;
-      }
+      if(s.badgeCheck&&s.badgeCheck.badge_valid===true){renderStatus(s);pinLog('Badge verified on-chain!');return;}
     }
-    pinLog('Still pending — the tx may need more time to finalize. Refresh shortly.');
-  }catch(e){
-    pinLog('Error: '+(e&&e.message?e.message:e));
+    pinLog('Still pending · the tx may need more time to finalize.');
+  }catch(e){pinLog('Error: '+(e&&e.message?e.message:e));}
+});
+
+// ---- x402 pipeline + panels ----
+function setPipe(n){
+  for(let i=1;i<=4;i++){
+    const s=$('step'+i);
+    s.className='step '+(i<n?'done':i===n?'active':'');
   }
+  const links={1:'link12',2:'link23',3:'link34'};
+  for(const[k,id]of Object.entries(links)){
+    $(id).className='slink'+(n>Number(k)+1?' done':'');
+  }
+}
+function showChallenge(status,body){
+  const pr=body.paymentRequirements||{};
+  const price=pr.amountMicroCcd?(Number(pr.amountMicroCcd)/1e6)+' CCD':'-';
+  $('x402Panel').innerHTML=
+    '<div class="xpanel warn"><div class="verdict"><span class="vbadge REVIEW" style="font-size:14px;padding:5px 14px">HTTP '+status+' · Payment Required</span>'+
+    '<span class="vmeta mono">'+esc(pr.scheme||'concordium-ccd-exact')+'</span></div>'+
+    '<div class="xrow">'+
+    '<span class="k">Price</span><span class="v mono">'+esc(price)+'</span>'+
+    '<span class="k">Network</span><span class="v mono">'+esc(pr.network||'concordium:testnet')+'</span>'+
+    '<span class="k">Recipient</span><span class="v mono">'+esc(pr.payTo||'-')+(pr.payTo?' <button class="copy" data-copy="'+esc(pr.payTo)+'">Copy</button>':'')+'</span>'+
+    '<span class="k">Header</span><span class="v mono">X-PAYMENT-REQUIRED</span>'+
+    '</div></div>';
+}
+function showUnlocked(body){
+  const rec=body.receipt||{};
+  const intel=(body.intelligence||[]).slice(0,5);
+  $('x402Panel').innerHTML=
+    '<div class="xpanel good flash"><div class="verdict"><span class="vbadge ALLOW" style="font-size:14px;padding:5px 14px">HTTP 200 OK · Evidence Unlocked</span>'+
+    (rec.callerBadgeVerified?'<span class="pill em">Caller Badge Verified</span>':'')+'</div>'+
+    (rec.txHash?'<div style="margin-top:8px"><a class="mono" href="'+esc(rec.explorerUrl||ccdTx(rec.txHash))+'" target="_blank" rel="noopener">Receipt · '+esc(shortHash(rec.txHash,20))+' ↗</a></div>':'')+
+    (intel.length?'<div class="intel">'+intel.map(v=>
+      '<div class="icard"><div class="iq">'+esc(v.question||'Evidence verdict')+'</div>'+
+      '<div class="irow"><span class="pill '+(v.direction==='yes'?'em':v.direction==='no'?'no':'')+'">'+esc(v.direction||'?')+'</span>'+
+      '<span class="pill">'+esc(v.verdict||'')+'</span>'+
+      (v.noteCommitmentSha256?'<span class="ich mono" data-copy="'+esc(v.noteCommitmentSha256)+'" title="Click to copy commitment">'+esc(shortHash(v.noteCommitmentSha256,12))+'</span>':'')+
+      '</div></div>').join('')+'</div>':'')+
+    '</div>';
+}
+function xError(msg,retry){
+  const b=$('x402Banner');b.hidden=false;
+  b.innerHTML='<span>'+esc(msg)+'</span><button class="cta sm" id="x402Retry">Try Again</button>';
+  $('x402Retry').addEventListener('click',()=>{b.hidden=true;if(retry)retry();});
+}
+
+let x402Cache={t:0,res:null};
+async function fetchX402(header){
+  const r=await fetch('/api/concordium/x402/evidence',header?{headers:{'X-PAYMENT':header}}:{});
+  return{status:r.status,statusText:r.statusText||'',body:await r.json()};
+}
+async function prefetchX402(){
+  if(Date.now()-x402Cache.t<15000)return;
+  try{x402Cache={t:Date.now(),res:await fetchX402()};}catch(e){}
+}
+const x402Btn=$('x402Btn'),x402PayBtn=$('x402PayBtn'),x402ReplayBtn=$('x402ReplayBtn');
+x402Btn.addEventListener('mouseenter',prefetchX402);
+x402Btn.addEventListener('focus',prefetchX402);
+x402Btn.addEventListener('click',async()=>{
+  try{
+    setPipe(1);
+    const res=(Date.now()-x402Cache.t<15000)?x402Cache.res:await fetchX402();
+    x402Cache={t:Date.now(),res};
+    showChallenge(res.status,res.body);
+    show('x402Out','HTTP '+res.status+' '+res.statusText+'\n\n'+JSON.stringify(res.body,null,2));
+    setPipe(2);
+  }catch(e){xError('Request failed: '+(e&&e.message?e.message:e),()=>x402Btn.click());}
 });
 
-document.getElementById('x402Btn').addEventListener('click',async()=>{
+// replay: prefetch recorded receipt verification on intent
+let replayCache={t:0,res:null,hash:null};
+function replayHeader(){
+  const r=lastStatus&&lastStatus.latestX402Receipt;
+  if(!r||!r.txHash)return null;
+  return btoa(JSON.stringify({txHash:r.txHash,payerAccount:r.payerAccount,payerBadge:r.payerBadge||undefined}));
+}
+async function prefetchReplay(){
+  const h=replayHeader();if(!h)return;
+  if(replayCache.hash===h&&Date.now()-replayCache.t<15000)return;
+  try{replayCache={t:Date.now(),hash:h,res:await fetchX402(h)};}catch(e){}
+}
+x402ReplayBtn.addEventListener('mouseenter',prefetchReplay);
+x402ReplayBtn.addEventListener('focus',prefetchReplay);
+x402ReplayBtn.addEventListener('click',async()=>{
+  const h=replayHeader();
+  if(!h){show('x402Out','No recorded x402 receipt yet.');return;}
   try{
-    const r=await fetch('/api/concordium/x402/evidence');
-    const body=await r.json();
-    show('x402Out','HTTP '+r.status+' '+r.statusText+'\n\n'+JSON.stringify(body,null,2));
-  }catch(e){show('x402Out','Request failed: '+e);}
+    const res=(replayCache.hash===h&&Date.now()-replayCache.t<15000)?replayCache.res:await fetchX402(h);
+    replayCache={t:Date.now(),hash:h,res};
+    await sleep(80);
+    if(res.status===200){setPipe(5);showUnlocked(res.body);}
+    else{setPipe(2);showChallenge(res.status,res.body);}
+    const r=lastStatus&&lastStatus.latestX402Receipt;
+    show('x402Out','Replaying recorded receipt '+((r&&r.txHash)||'')+'\n\nHTTP '+res.status+'\n\n'+JSON.stringify(res.body,null,2));
+  }catch(e){xError('Request failed: '+(e&&e.message?e.message:e),()=>x402ReplayBtn.click());}
 });
 
-document.getElementById('x402PayBtn').addEventListener('click',async()=>{
-  const log=document.getElementById('x402Out');log.hidden=false;log.textContent='';
-  const xLog=m=>log.appendChild(document.createTextNode((log.childNodes.length?'\n':'')+m));
+// pay flow: optimistic UI + reconcile + rollback
+let payInFlight=false;
+x402PayBtn.addEventListener('click',async()=>{
+  if(payInFlight)return;
+  payInFlight=true;x402PayBtn.disabled=true;
+  $('x402Banner').hidden=true;
+  const out=$('payLog');out.hidden=false;out.textContent='';
+  const xLog=m=>out.appendChild(document.createTextNode((out.childNodes.length?'\n':'')+m));
+  const prevReceipt=lastStatus&&lastStatus.latestX402Receipt;
   try{
-    xLog('Connecting wallet…');
+    xLog('Connecting wallet…');setPipe(2);
     const {provider,account}=await connectWallet();
-    const ch=await (await fetch('/api/concordium/x402/evidence')).json();
-    const req=ch.paymentRequirements||{};
+    const ch=await fetchX402();
+    const req=ch.body.paymentRequirements||{};
     if(!req.payTo)throw new Error('no payment requirements returned');
     xLog('Sending '+(Number(req.amountMicroCcd)/1e6)+' CCD to '+req.payTo+'…');
     const sdk=await import('https://esm.sh/@concordium/web-sdk@12.0.2');
@@ -334,46 +975,54 @@ document.getElementById('x402PayBtn').addEventListener('click',async()=>{
       memo,
     });
     xLog('Payment submitted: '+tx);
+    // optimistic receipt tile
+    lastStatus=Object.assign({},lastStatus,{latestX402Receipt:{txHash:tx,payerAccount:account,pending:true}});
+    renderReceipts(lastStatus);setPipe(3);
     const link=document.createElement('a');link.href=ccdTx(tx);link.target='_blank';link.rel='noopener';link.textContent='View on CCDExplorer ↗';
-    log.appendChild(document.createTextNode('\n'));log.appendChild(link);
+    out.appendChild(document.createTextNode('\n'));out.appendChild(link);
     const header=btoa(JSON.stringify({txHash:tx,payerAccount:account,payerBadge:req.agentBadge||undefined}));
     xLog('Waiting for on-chain finalization…');
     for(let i=0;i<25;i++){
-      await new Promise(r=>setTimeout(r,3000));
+      await sleep(3000);
       const r=await fetch('/api/concordium/x402/evidence',{headers:{'X-PAYMENT':header}});
       const body=await r.json();
       if(r.status===200){
-        xLog('\nHTTP 200 OK — evidence unlocked:\n'+JSON.stringify(body,null,2));
+        setPipe(5);await sleep(80);
+        showUnlocked(body);
+        show('x402Out',body);
+        xLog('\nHTTP 200 OK · evidence unlocked');
         loadStatus();loadAudit();return;
       }
       if(body.error!=='payment_not_finalized'&&body.error!=='payment_verification_failed'){
-        xLog('Verification error ('+r.status+'): '+(body.error||JSON.stringify(body)));
-        return;
+        throw new Error('Verification error ('+r.status+'): '+(body.error||JSON.stringify(body)));
       }
     }
-    xLog('Still pending — the tx may need more time to finalize.');
-  }catch(e){xLog('Error: '+(e&&e.message?e.message:e));}
+    xLog('Still pending · the tx may need more time to finalize.');
+  }catch(e){
+    // rollback optimistic receipt tile
+    lastStatus=Object.assign({},lastStatus,{latestX402Receipt:prevReceipt});
+    renderReceipts(lastStatus);setPipe(0);
+    xError(e&&e.message?e.message:String(e),()=>x402PayBtn.click());
+    xLog('Error: '+(e&&e.message?e.message:e));
+  }finally{
+    payInFlight=false;x402PayBtn.disabled=false;
+  }
 });
 
-document.getElementById('x402ReplayBtn').addEventListener('click',async()=>{
-  const r=lastStatus&&lastStatus.latestX402Receipt;
-  if(!r||!r.txHash){show('x402Out','No recorded x402 receipt yet.');return;}
-  try{
-    const header=btoa(JSON.stringify({txHash:r.txHash,payerAccount:r.payerAccount,payerBadge:r.payerBadge||undefined}));
-    const res=await fetch('/api/concordium/x402/evidence',{headers:{'X-PAYMENT':header}});
-    const body=await res.json();
-    show('x402Out','Replaying recorded receipt '+r.txHash+'\n\nHTTP '+res.status+' '+res.statusText+'\n\n'+JSON.stringify(body,null,2));
-  }catch(e){show('x402Out','Request failed: '+e);}
-});
-
-document.getElementById('anchorBtn').addEventListener('click',async()=>{
-  const log=document.getElementById('anchorLog');log.hidden=false;log.textContent='';
+// ---- anchor flow: optimistic row + reconcile + rollback ----
+let anchorInFlight=false;
+$('anchorBtn').addEventListener('click',async()=>{
+  if(anchorInFlight)return;
+  anchorInFlight=true;$('anchorBtn').disabled=true;
+  const log=$('anchorLog');log.hidden=false;log.textContent='';
   const aLog=m=>log.appendChild(document.createTextNode((log.childNodes.length?'\n':'')+m));
+  const prevAnchor=lastStatus&&lastStatus.latestAuditAnchor;
+  let optRow=null;
   try{
     aLog('Connecting wallet…');
     const {provider,account}=await connectWallet();
     const audit=await (await fetch('/api/concordium/audit')).json();
-    if(!audit.latestHash)throw new Error('no audit entries yet — nothing to anchor');
+    if(!audit.latestHash)throw new Error('no audit entries yet · nothing to anchor');
     const sdk=await import('https://esm.sh/@concordium/web-sdk@12.0.2');
     const memo=cborMemo(sdk,'cg-eu-ai-act:root:'+audit.latestHash.slice(0,32)+':n='+(audit.totalEntries||0));
     const to=(lastStatus&&lastStatus.ownerAccount)||account;
@@ -384,11 +1033,18 @@ document.getElementById('anchorBtn').addEventListener('click',async()=>{
       memo,
     });
     aLog('Anchor memo tx submitted: '+tx);
+    // optimistic: pending tile + prepended table row
+    lastStatus=Object.assign({},lastStatus,{latestAuditAnchor:{txHash:tx,anchoredBy:account,pending:true}});
+    renderReceipts(lastStatus);
+    const t=$('auditTable');t.hidden=false;
+    optRow=document.createElement('tr');optRow.className='opt';
+    optRow.innerHTML='<td class="mono">…</td><td><span class="epill amb">audit_root_anchored</span></td><td>Pending · Confirming on-chain…</td><td class="mono">'+esc(shortHash(tx,10))+'</td>';
+    $('auditBody').prepend(optRow);
     const link=document.createElement('a');link.href=ccdTx(tx);link.target='_blank';link.rel='noopener';link.textContent='View on CCDExplorer ↗';
     log.appendChild(document.createTextNode('\n'));log.appendChild(link);
     aLog('Waiting for on-chain finalization…');
     for(let i=0;i<25;i++){
-      await new Promise(r=>setTimeout(r,3000));
+      await sleep(3000);
       const res=await fetch('/api/concordium/audit/anchor',{
         method:'POST',
         headers:{'Content-Type':'application/json'},
@@ -396,19 +1052,34 @@ document.getElementById('anchorBtn').addEventListener('click',async()=>{
       });
       const body=await res.json();
       if(res.status===200){
-        aLog('Anchor recorded — audit chain tip is now provable on-chain!');
+        aLog('Anchor recorded · audit chain tip is now provable on-chain!');
         loadStatus();loadAudit();return;
       }
       if(body.error!=='anchor_tx_not_finalized'&&body.error!=='anchor_verification_failed'){
-        aLog('Verification error ('+res.status+'): '+(body.error||JSON.stringify(body)));
-        return;
+        throw new Error('Verification error ('+res.status+'): '+(body.error||JSON.stringify(body)));
       }
     }
-    aLog('Still pending — the tx may need more time to finalize.');
-  }catch(e){aLog('Error: '+(e&&e.message?e.message:e));}
+    aLog('Still pending · the tx may need more time to finalize.');
+  }catch(e){
+    // rollback optimistic row + receipt tile
+    if(optRow)optRow.remove();
+    lastStatus=Object.assign({},lastStatus,{latestAuditAnchor:prevAnchor});
+    renderReceipts(lastStatus);
+    aLog('Error: '+(e&&e.message?e.message:e));
+    const retry=document.createElement('button');
+    retry.className='cta sm';retry.textContent='Try Again';retry.style.marginLeft='12px';
+    retry.addEventListener('click',()=>{log.hidden=true;$('anchorBtn').click();});
+    log.appendChild(retry);
+  }finally{
+    anchorInFlight=false;$('anchorBtn').disabled=false;
+  }
 });
 
-loadStatus();loadAudit();
+// ---- boot: skeletons first, then SWR ----
+renderSkeletonChecks();
+setPipe(0);
+loadStatus();
+loadAudit();
 </script>
 </body>
 </html>
