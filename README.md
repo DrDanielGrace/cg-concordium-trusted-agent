@@ -27,8 +27,8 @@ Every claim below is a real, clickable transaction on Concordium testnet:
 |---|---|---|
 | CIS-8004 `register` (Agent #1851) | `57414fc6cb24428a8f74704489b7be4f3ad0fc9f9a6b6a40969a4988fc3cbd78` | [view](https://ccdexplorer.io/testnet/transaction/57414fc6cb24428a8f74704489b7be4f3ad0fc9f9a6b6a40969a4988fc3cbd78) |
 | CIS-8004 `setAgentURI` (card hash pin) | `d5def80fc7bda21d242e30d88e0d18f76fc0aa8f85558999e4fcbb190fc7f23a` | [view](https://ccdexplorer.io/testnet/transaction/d5def80fc7bda21d242e30d88e0d18f76fc0aa8f85558999e4fcbb190fc7f23a) |
-| Latest verified x402 CCD payment | *live value served at* `GET /api/concordium/status` → `latestX402Receipt` | pay 0.1 CCD on the [demo page](https://hackathon.creativegrace.tech/concordium) to generate one |
-| Latest EU AI Act audit-root anchor | *live value served at* `GET /api/concordium/status` → `latestAuditAnchor` | press "Anchor Audit Root On-Chain" on the demo page to generate one |
+| Live x402 CCD payment (0.1 CCD + memo) | `818fa3c302aaf1ad434ba347e196fe5a4fe0ecc63626da03cfe4589950707e89` | [view](https://ccdexplorer.io/testnet/transaction/818fa3c302aaf1ad434ba347e196fe5a4fe0ecc63626da03cfe4589950707e89) |
+| EU AI Act audit-root anchor (16 entries, CBOR memo) | `c0a056aeb4233dde1a341e28fdc14aa9bd597a8dc6f56f93fe26d870170ba14d` | [view](https://ccdexplorer.io/testnet/transaction/c0a056aeb4233dde1a341e28fdc14aa9bd597a8dc6f56f93fe26d870170ba14d) |
 
 `GET /api/concordium/status` returns `onChainProofs` (the two registration hashes above) plus `latestX402Receipt` and `latestAuditAnchor` whenever they exist — each with a ready-made `explorerUrl`.
 
