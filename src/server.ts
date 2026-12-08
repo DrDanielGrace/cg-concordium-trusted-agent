@@ -12,7 +12,11 @@ import {
   CONCORDIUM_CONTRACTS,
   ConcordiumMcpClient,
 } from "./concordium/mcpClient.js";
-import { getServedAgentCard } from "./concordium/agentCard.js";
+import {
+  getServedAgentCard,
+  AGENT_NAME,
+  OPERATOR_ORG,
+} from "./concordium/agentCard.js";
 import {
   getAuditTrail,
   getLatestAuditEventByType,
@@ -21,7 +25,10 @@ import {
   verifyAndRecordAuditAnchor,
 } from "./concordium/auditTrail.js";
 import { evaluateCounterpartyPolicy } from "./concordium/policy.js";
-import { handleX402EvidenceRequest } from "./concordium/x402.js";
+import {
+  handleX402EvidenceRequest,
+  verifyX402ReceiptProof,
+} from "./concordium/x402.js";
 
 const DIR = dirname(fileURLToPath(import.meta.url));
 // Running via tsx: DIR = src/ ; compiled: DIR = dist/src/
@@ -155,33 +162,22 @@ async function route(
           }
         : null;
     const onChainReceipts: {
+      id?: number;
       kind: "register" | "setAgentURI" | "x402_payment" | "audit_anchor";
       label: string;
       txHash: unknown;
       explorerUrl: string;
       createdAt: string | null;
+      amountMicroCcd?: string | null;
+      payerAccount?: string | null;
+      challengeId?: string | null;
+      anchoredRootHash?: string | null;
     }[] = [];
-    if (onChainProofs) {
-      onChainReceipts.push(
-        {
-          kind: "register",
-          label: "CIS-8004 Register",
-          txHash: onChainProofs.registerTxHash,
-          explorerUrl: ccdExplorerTx(onChainProofs.registerTxHash),
-          createdAt: null,
-        },
-        {
-          kind: "setAgentURI",
-          label: "SetAgentURI Hash Pin",
-          txHash: onChainProofs.setAgentUriTxHash,
-          explorerUrl: ccdExplorerTx(onChainProofs.setAgentUriTxHash),
-          createdAt: null,
-        },
-      );
-    }
-    for (const ev of getRecentOnChainAuditEvents(ctx.db, 20)) {
+    // Newest first: live audit events lead, static register/setAgentURI last.
+    for (const ev of getRecentOnChainAuditEvents(ctx.db, 25)) {
       const tx = ev.payload.txHash;
       onChainReceipts.push({
+        id: ev.id,
         kind:
           ev.eventType === "x402_payment_verified"
             ? "x402_payment"
@@ -195,7 +191,33 @@ async function route(
           (ev.payload.explorerUrl as string | undefined) ??
           (tx ? ccdExplorerTx(tx) : ""),
         createdAt: ev.createdAt ?? null,
+        amountMicroCcd: (ev.payload.amountMicroCcd as string | null) ?? null,
+        payerAccount:
+          (ev.payload.payerAccount as string | null) ??
+          (ev.payload.anchoredBy as string | null) ??
+          null,
+        challengeId: (ev.payload.challengeId as string | null) ?? null,
+        anchoredRootHash:
+          (ev.payload.anchoredRootHash as string | null) ?? null,
       });
+    }
+    if (onChainProofs) {
+      onChainReceipts.push(
+        {
+          kind: "setAgentURI",
+          label: "SetAgentURI Hash Pin",
+          txHash: onChainProofs.setAgentUriTxHash,
+          explorerUrl: ccdExplorerTx(onChainProofs.setAgentUriTxHash),
+          createdAt: "2026-12-07T00:49:49.033Z",
+        },
+        {
+          kind: "register",
+          label: "CIS-8004 Register",
+          txHash: onChainProofs.registerTxHash,
+          explorerUrl: ccdExplorerTx(onChainProofs.registerTxHash),
+          createdAt: "2026-12-07T00:02:53.033Z",
+        },
+      );
     }
     return sendJson(res, 200, {
       ok: true,
@@ -310,6 +332,51 @@ async function route(
       latestAnchor: getLatestAuditEventByType(ctx.db, "audit_root_anchored"),
     });
   }
+  if (req.method === "GET" && path === "/api/concordium/audit/export") {
+    const trail = getAuditTrail(ctx.db, 200);
+    const latestAnchor = getLatestAuditEventByType(
+      ctx.db,
+      "audit_root_anchored",
+    );
+    const card = getServedAgentCard(ctx.cfg);
+    const contracts =
+      CONCORDIUM_CONTRACTS[ctx.cfg.concordiumNetwork] ??
+      CONCORDIUM_CONTRACTS.testnet;
+    return sendJson(
+      res,
+      200,
+      {
+        standard: "EU AI Act Article 12 · Hash-Chained Audit Proof Bundle",
+        exportedAt: new Date().toISOString(),
+        agent: {
+          name: AGENT_NAME,
+          operator: OPERATOR_ORG,
+          badge: ctx.cfg.concordiumAgentBadge ?? null,
+          tokenId: ctx.cfg.concordiumAgentTokenId ?? null,
+          network: ctx.cfg.concordiumNetwork,
+          agentCardUri: ctx.cfg.concordiumAgentUri,
+          agentCardSha256: card.sha256,
+          ownerAccount: ctx.cfg.concordiumOwnerAccount ?? null,
+          contracts,
+        },
+        chain: {
+          valid: trail.chainValid,
+          brokenAtId: trail.brokenAtId,
+          totalEntries: trail.totalEntries,
+          latestHash: trail.latestHash,
+          latestAnchor,
+        },
+        verificationFormula:
+          "SHA-256(prevHash + '|' + createdAt + '|' + eventType + '|' + JSON.stringify(payload)) from GENESIS in ascending id order",
+        entries: trail.entries,
+      },
+      {
+        "Content-Disposition":
+          'attachment; filename="cg-eu-ai-act-audit-proof.json"',
+        "Cache-Control": "no-store",
+      },
+    );
+  }
   if (req.method === "POST" && path === "/api/concordium/audit/anchor") {
     let body: Record<string, unknown>;
     try {
@@ -338,6 +405,15 @@ async function route(
       resourceUrl: resourceUrl(ctx.cfg),
     });
     return sendJson(res, result.status, result.body, result.headers);
+  }
+  if (req.method === "GET" && path === "/api/concordium/x402/verify-receipt") {
+    const result = await verifyX402ReceiptProof({
+      txHash: url.searchParams.get("txHash") ?? "",
+      cfg: ctx.cfg,
+      db: ctx.db,
+      mcpClient: ctx.mcpClient,
+    });
+    return sendJson(res, result.status, result.body);
   }
 
   send(res, 404, "Not found", "text/plain");

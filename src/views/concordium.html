@@ -191,8 +191,9 @@ h1{font-size:32px;font-weight:800;letter-spacing:-0.02em;line-height:1.15}
   font-size:13px;margin-top:8px;
 }
 .kv .k{color:var(--dim);font-weight:600}
-.kv .v{color:var(--text);word-break:break-all;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.kv .v{color:var(--text);word-break:break-all;display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;overflow:hidden}
 .kv .v.mono{font-size:12px}
+#explorer a,#verifyUrl a{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;vertical-align:bottom}
 .rtiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
 .rtile{
   border:1px solid var(--line);border-radius:var(--r-tile);
@@ -209,14 +210,90 @@ h1{font-size:32px;font-weight:800;letter-spacing:-0.02em;line-height:1.15}
 .rfoot{display:flex;align-items:center;gap:8px;margin-top:auto}
 .rlink{font-size:11.5px;font-weight:600}
 .rtile .copy{margin-left:auto}
-.alltx{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
-.alltx-head{font-size:9.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
-  color:var(--muted);margin-bottom:8px}
-.alltx-list{max-height:150px;overflow-y:auto;display:grid;gap:4px}
-.alltx-row{display:flex;gap:10px;align-items:center;font-size:11px;flex-wrap:wrap}
-.alltx-k{font-size:9.5px;font-weight:600;letter-spacing:.05em;color:var(--dim);
-  min-width:150px;text-transform:uppercase;flex:none}
-.alltx-t{font-size:10px;color:var(--dim)}
+/* ---------- live on-chain feed ---------- */
+.txfeed{flex:1;display:flex;flex-direction:column;min-height:240px;margin-top:12px;
+  border-top:1px solid var(--line);padding-top:10px}
+.txfeed-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.txfeed-title{font-size:9.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.fps{display:flex;gap:6px;flex-wrap:wrap}
+.fp{
+  font-size:10.5px;font-weight:700;letter-spacing:.02em;
+  padding:2px 10px;border-radius:var(--r-pill);cursor:pointer;
+  border:1px solid var(--line);background:transparent;color:var(--muted);
+  transition:all .15s ease;
+}
+.fp:hover{color:var(--ind);border-color:rgba(129,140,248,.4)}
+.fp.sel{color:var(--em);border-color:rgba(52,211,153,.45);background:rgba(52,211,153,.08)}
+#txFeedList{flex:1;max-height:460px;overflow-y:auto;display:grid;gap:5px}
+.txrow{
+  border:1px solid var(--line);border-radius:10px;background:var(--surface2);
+  padding:8px 10px;cursor:pointer;transition:border-color .15s ease;
+}
+.txrow:hover,.txrow.open{border-color:rgba(129,140,248,.45)}
+.txrow:focus-visible{outline:2px solid var(--ind2);outline-offset:1px}
+.txrow.row-new{animation:rownew 2.4s ease}
+@keyframes rownew{
+  0%{background:rgba(52,211,153,.18);border-color:rgba(52,211,153,.6)}
+  100%{background:var(--surface2)}
+}
+.txmain{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.txmain .txh{flex:1;min-width:0;font-size:12px;font-weight:600}
+.txamt{
+  font-size:10.5px;font-weight:700;color:var(--amb);
+  border:1px solid rgba(251,191,36,.4);background:rgba(251,191,36,.08);
+  padding:1px 8px;border-radius:var(--r-pill);
+}
+.txt{font-size:10.5px;color:var(--dim);flex:none}
+.chev{font-size:11px;color:var(--dim);transition:transform .15s ease;flex:none}
+.txrow.open .chev{transform:rotate(90deg)}
+.txdrawer{display:none;margin-top:8px;border-top:1px dashed var(--line);padding-top:8px}
+.txrow.open .txdrawer{display:grid;gap:6px}
+.prow{display:grid;grid-template-columns:110px 1fr;gap:6px 12px;font-size:12px;align-items:center}
+.prow .pk{color:var(--dim);font-weight:600;font-size:11px}
+.prow .pv{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;word-break:break-all}
+
+/* ---------- x402 extras ---------- */
+.xcd{font-variant-numeric:tabular-nums;color:var(--amb);font-weight:700}
+details.xmanual{
+  margin-top:10px;border:1px solid var(--line);border-radius:var(--r-tile);
+  background:var(--surface2);padding:10px 14px;
+}
+details.xmanual>summary{
+  font-size:12.5px;font-weight:650;color:var(--muted);padding:2px 0;
+}
+details.xmanual>summary:hover{color:var(--ind)}
+.xmanual-body{margin-top:10px;display:grid;gap:10px}
+.mrow{display:grid;grid-template-columns:120px 1fr;gap:6px 12px;font-size:12.5px;align-items:center}
+.mrow .mk{color:var(--dim);font-weight:600}
+.mrow .mv{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;word-break:break-all}
+#manualTxInput{
+  width:100%;box-sizing:border-box;
+  background:var(--surface);border:1px solid var(--line);
+  border-radius:10px;padding:9px 12px;
+  color:var(--text);font-size:12.5px;outline:none;
+}
+#manualTxInput:focus{border-color:var(--ind2)}
+.xrc{
+  margin-top:8px;border:1px solid rgba(52,211,153,.35);border-radius:var(--r-tile);
+  background:rgba(52,211,153,.05);padding:12px 14px;display:grid;gap:6px;
+}
+.a2a-cmd{
+  display:flex;align-items:center;gap:8px;
+  background:var(--surface);border:1px solid var(--line);border-radius:8px;
+  padding:8px 10px;font-size:11px;
+}
+.a2a-cmd code{flex:1;min-width:0;overflow-x:auto;white-space:nowrap;color:var(--muted)}
+.a2a-cmd .copy{flex:none}
+
+/* ---------- mainnet path strip ---------- */
+.mainnet-card .card-sub{margin-bottom:6px}
+.mn-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:10px}
+.mn-step{
+  border:1px solid var(--line);border-radius:var(--r-tile);
+  background:var(--surface2);box-shadow:var(--sheen);padding:13px 14px;
+}
+.mn-step .mn-k{font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--ind);margin-bottom:6px}
+.mn-step .mn-t{font-size:12.5px;line-height:1.5;color:var(--muted)}
 
 /* ---------- counterparty guard ---------- */
 .grow{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
@@ -440,9 +517,17 @@ footer.site{
           <div class="rfoot"><a class="rlink" id="link-rcAnchor" target="_blank" rel="noopener" hidden>CCDExplorer ↗</a><button class="copy" id="copy-rcAnchor" data-copy="" hidden>Copy</button></div>
         </div>
       </div>
-      <div class="alltx" id="allTx" hidden>
-        <div class="alltx-head">All On-Chain Transactions (<span id="allTxCount">0</span>)</div>
-        <div class="alltx-list" id="allTxList"></div>
+      <div class="txfeed" id="txFeed" hidden>
+        <div class="txfeed-head">
+          <span class="txfeed-title">Live On-Chain Stream (<span id="txFeedCount">0</span>)</span>
+          <div class="fps" id="txFeedFilters">
+            <button class="fp sel" data-f="all">All</button>
+            <button class="fp" data-f="x402_payment">x402</button>
+            <button class="fp" data-f="audit_anchor">Anchors</button>
+            <button class="fp" data-f="identity">Identity</button>
+          </div>
+        </div>
+        <div id="txFeedList"></div>
       </div>
     </section>
   </div>
@@ -480,11 +565,25 @@ footer.site{
     <div class="btn-row">
       <button class="cta amber" id="x402Btn">1. Inspect HTTP 402 Challenge →</button>
       <button class="cta" id="x402PayBtn">2. Pay 0.1 CCD (Testnet) &amp; Unlock Evidence →</button>
-      <button class="cta ghost" id="x402ReplayBtn" hidden>Verify Recorded Testnet x402 Receipt →</button>
     </div>
+    <details class="xmanual" id="x402Manual">
+      <summary>Pay from another wallet or CLI (paste txHash)</summary>
+      <div class="xmanual-body">
+        <div class="mrow"><span class="mk">Pay To</span><span class="mv mono"><span id="mPayTo">Inspect a challenge first</span> <button class="copy" id="mCopyPayTo" data-copy="" hidden>Copy</button></span></div>
+        <div class="mrow"><span class="mk">Amount</span><span class="mv mono">0.1 CCD</span></div>
+        <div class="mrow"><span class="mk">Exact Memo</span><span class="mv mono"><span id="mMemo">Inspect a challenge first</span> <button class="copy" id="mCopyMemo" data-copy="" hidden>Copy</button></span></div>
+        <button class="cta ghost sm" id="mFreshBtn" style="justify-self:start">Generate Fresh Challenge</button>
+        <input id="manualTxInput" class="mono" placeholder="Paste 64-char finalized Concordium txHash..." spellcheck="false">
+        <button class="cta sm" id="manualVerifyBtn" style="justify-self:start">Verify Payment &amp; Unlock →</button>
+      </div>
+    </details>
     <div id="x402Banner" class="banner" hidden></div>
     <div id="x402Panel"></div>
     <pre id="payLog" hidden></pre>
+    <details class="xmanual" id="a2aQuickstart">
+      <summary>For AI Agents &amp; Judges: Live A2A / x402 / MCP curl commands</summary>
+      <div class="xmanual-body" id="a2aBody"></div>
+    </details>
     <details><summary>View Raw JSON</summary><pre id="x402Out" hidden></pre></details>
   </section>
 
@@ -498,13 +597,37 @@ footer.site{
       <div class="kpi"><div class="kl">Latest Chain Hash</div><div class="kv-v mono"><span id="auditHash">…</span><button class="copy" id="copyAuditHash" data-copy="" hidden>Copy</button></div></div>
       <div class="kpi"><div class="kl">Latest On-Chain Anchor</div><div class="kv-v mono" id="auditAnchor">…</div></div>
     </div>
-    <div class="btn-row"><button class="cta" id="anchorBtn">Anchor Audit Root On-Chain (Testnet Memo) →</button></div>
+    <div class="btn-row">
+      <button class="cta" id="anchorBtn">Anchor Audit Root On-Chain (Testnet Memo) →</button>
+      <a class="cta ghost" id="exportAuditBtn" href="/api/concordium/audit/export" download="cg-eu-ai-act-audit-proof.json">Download EU AI Act Proof Bundle (.json)</a>
+    </div>
     <pre id="anchorLog" hidden></pre>
     <table id="auditTable" hidden>
       <thead><tr><th>#</th><th>Event</th><th>Summary</th><th>Hash</th></tr></thead>
       <tbody id="auditBody"></tbody>
     </table>
     <button class="cta ghost sm" id="auditToggle" hidden>Show all entries</button>
+  </section>
+
+  <section class="card mainnet-card" id="mainnetCard">
+    <div class="card-head">
+      <span class="card-title">Production &amp; Mainnet Path</span>
+      <span class="badge ind">75M CCD Grant Track</span>
+    </div>
+    <div class="mn-grid">
+      <div class="mn-step">
+        <div class="mn-k">01 · Mainnet Identity</div>
+        <div class="mn-t">Creative Grace Studios completes Concordium Mainnet ID verification (ZK human accountability without exposing PII).</div>
+      </div>
+      <div class="mn-step">
+        <div class="mn-k">02 · Mainnet CIS-8004</div>
+        <div class="mn-t">Register Agent #1851 on Mainnet CIS-8004 &lt;10082,0&gt; &amp; CIS-8 &lt;10081,0&gt; with SHA-256 Agent Card hash pin.</div>
+      </div>
+      <div class="mn-step">
+        <div class="mn-k">03 · Gasless Agent Commerce</div>
+        <div class="mn-t">Upgrade x402 to Concordium Protocol-Level Tokens (PLTs) &amp; sponsored transactions so external AI agents pay with zero gas friction.</div>
+      </div>
+    </div>
   </section>
 
 </main>
@@ -629,6 +752,77 @@ $('checkGrid').addEventListener('click',e=>{
   $('checkDetail').hidden=false;
 });
 
+// ---- live on-chain feed ----
+function fmtReceiptTime(iso){
+  if(!iso)return'';
+  const t=Date.parse(iso);if(isNaN(t))return'';
+  const diff=Date.now()-t;
+  if(diff<60000)return'just now';
+  if(diff<3600000)return Math.floor(diff/60000)+'m ago';
+  if(diff<86400000)return Math.floor(diff/3600000)+'h ago';
+  return new Date(t).toISOString().slice(0,16).replace('T',' ')+' UTC';
+}
+const txKindClass=k=>k==='x402_payment'?'em':k==='audit_anchor'?'ind':'sl';
+const txKindLabel=k=>k==='x402_payment'?'x402':k==='audit_anchor'?'ANCHOR':'IDENTITY';
+const txKindFilter=k=>(k==='register'||k==='setAgentURI')?'identity':(k||'identity');
+let txFilter='all';
+const seenTx=new Set();
+let feedReceipts=[];
+function renderTxFeed(all){
+  feedReceipts=Array.isArray(all)?all:[];
+  const box=$('txFeed');
+  if(!feedReceipts.length){box.hidden=true;return;}
+  box.hidden=false;
+  const list=txFilter==='all'?feedReceipts:feedReceipts.filter(r=>txKindFilter(r.kind)===txFilter);
+  $('txFeedCount').textContent=feedReceipts.length;
+  const seen=new Set();
+  $('txFeedList').innerHTML=list.map(r=>{
+    const isNew=r.txHash&&!seenTx.has(r.txHash)&&seenTx.size>0;
+    if(r.txHash)seen.add(r.txHash);
+    const amt=r.amountMicroCcd?(Number(r.amountMicroCcd)/1e6)+' CCD':(r.kind==='x402_payment'?'0.1 CCD':null);
+    const to=(lastStatus&&lastStatus.ownerAccount)||'';
+    const rows=
+      (r.txHash?'<div class="prow"><span class="pk">Tx Hash</span><span class="pv mono">'+esc(String(r.txHash))+' <button class="copy" data-copy="'+esc(String(r.txHash))+'">Copy</button></span></div>':'')+
+      (r.kind==='x402_payment'&&r.payerAccount?'<div class="prow"><span class="pk">From → To</span><span class="pv mono">'+esc(shortHash(String(r.payerAccount),10))+' → '+esc(shortHash(to||'-',10))+'</span></div>':'')+
+      (r.kind==='audit_anchor'&&r.anchoredRootHash?'<div class="prow"><span class="pk">Anchored Root</span><span class="pv mono">'+esc(String(r.anchoredRootHash))+'</span></div>':'')+
+      (r.challengeId?'<div class="prow"><span class="pk">Challenge ID</span><span class="pv mono">'+esc(String(r.challengeId))+'</span></div>':'')+
+      (r.createdAt?'<div class="prow"><span class="pk">Timestamp</span><span class="pv mono">'+esc(String(r.createdAt).slice(0,19).replace('T',' '))+' UTC</span></div>':'')+
+      (r.txHash?'<div class="prow"><span class="pk"></span><span class="pv"><a class="rlink" href="'+esc(r.explorerUrl||ccdTx(r.txHash))+'" target="_blank" rel="noopener">Open on CCDExplorer ↗</a></span></div>':'');
+    return '<div class="txrow'+(isNew?' row-new':'')+'" tabindex="0" role="button">'+
+      '<div class="txmain">'+
+      '<span class="epill '+txKindClass(r.kind)+'">'+txKindLabel(r.kind)+'</span>'+
+      '<span class="txh mono" title="'+esc(String(r.txHash||''))+'">'+esc(r.txHash?shortHash(String(r.txHash),12):'-')+'</span>'+
+      (amt?'<span class="txamt">'+esc(amt)+'</span>':'')+
+      '<span class="txt" data-ts="'+esc(String(r.createdAt||''))+'">'+esc(fmtReceiptTime(r.createdAt))+'</span>'+
+      '<span class="chev">▶</span>'+
+      '</div><div class="txdrawer">'+rows+'</div></div>';
+  }).join('');
+  seen.forEach(h=>seenTx.add(h));
+}
+function tickTxTimes(){
+  document.querySelectorAll('#txFeedList .txt[data-ts]').forEach(el=>{
+    el.textContent=fmtReceiptTime(el.dataset.ts);
+  });
+}
+setInterval(tickTxTimes,30000);
+$('txFeedFilters').addEventListener('click',e=>{
+  const b=e.target.closest('.fp');if(!b)return;
+  txFilter=b.dataset.f;
+  document.querySelectorAll('#txFeedFilters .fp').forEach(el=>el.classList.toggle('sel',el===b));
+  const keep=new Set(seenTx);seenTx.clear();keep.forEach(h=>seenTx.add(h));
+  renderTxFeed(feedReceipts);
+});
+$('txFeedList').addEventListener('click',e=>{
+  const row=e.target.closest('.txrow');if(!row)return;
+  if(e.target.closest('a,button'))return;
+  row.classList.toggle('open');
+});
+$('txFeedList').addEventListener('keydown',e=>{
+  if(e.key!=='Enter'&&e.key!==' ')return;
+  const row=e.target.closest('.txrow');if(!row)return;
+  e.preventDefault();row.classList.toggle('open');
+});
+
 // ---- Receipt tiles ----
 function setRc(id,o){
   const el=$(id),tile=el.closest('.rtile');
@@ -655,17 +849,7 @@ function renderReceipts(s){
   const an=s&&s.latestAuditAnchor;
   if(an&&an.txHash)setRc('rcAnchor',{hash:an.txHash,pending:!!an.pending,link:an.explorerUrl});
   else setRc('rcAnchor',{pendingText:'Pending on-chain anchor · click Anchor Audit Root below'});
-  const all=(s&&s.onChainReceipts)||[];
-  const box=$('allTx');
-  if(box){
-    if(all.length>4){
-      box.hidden=false;$('allTxCount').textContent=all.length;
-      $('allTxList').innerHTML=all.map(r=>'<div class="alltx-row"><span class="alltx-k">'+esc(r.label||r.kind||'')+'</span>'+
-        '<a class="rlink" href="'+esc(r.explorerUrl||'#')+'" target="_blank" rel="noopener" title="'+esc(r.txHash||'')+'">'+esc(shortHash(String(r.txHash||''),12))+' &#8599;</a>'+
-        '<button class="copy" data-copy="'+esc(r.txHash||'')+'" title="Copy transaction hash">Copy</button>'+
-        (r.createdAt?'<span class="alltx-t">'+esc(String(r.createdAt).slice(0,19).replace('T',' '))+'</span>':'')+'</div>').join('');
-    }else box.hidden=true;
-  }
+  renderTxFeed((s&&s.onChainReceipts)||[]);
 }
 
 // ---- Status render ----
@@ -704,7 +888,8 @@ function renderStatus(s){
   $('explorer').innerHTML=s.explorerUrl?('<a href="'+esc(s.explorerUrl)+'" rel="noopener" target="_blank">'+esc(s.explorerUrl)+'</a>'):'-';
   $('verifyUrl').innerHTML=s.verifyUrl?('<a href="'+esc(s.verifyUrl)+'" rel="noopener" target="_blank">'+esc(s.verifyUrl)+'</a>'):'-';
   renderReceipts(s);
-  $('x402ReplayBtn').hidden=!(s.latestX402Receipt&&s.latestX402Receipt.txHash);
+  renderA2AQuickstart();
+  syncManualPanel();
 }
 
 // ---- Audit render ----
@@ -827,15 +1012,50 @@ const detectProvider=(ms=3000)=>new Promise(res=>{
   const t=setTimeout(()=>res(undefined),ms);
   window.addEventListener('concordium#initialized',()=>{clearTimeout(t);res(window.concordium);},{once:true});
 });
+let connectedWallet=null; // { provider, account, accounts }
+let userDisconnected=false;
+function humanWalletError(e){
+  const msg=e&&e.message?String(e.message):String(e);
+  if(/user reject|user cancel|denied|rejected|cancelled|closed/i.test(msg))
+    return'Payment cancelled in Concordium Wallet (you clicked Reject or closed the popup). Click Pay again when ready.';
+  if(/another prompt is already open/i.test(msg))
+    return'A Concordium Wallet popup or tab is already open in Chrome. Finish or close that wallet tab first, then click Try Again.';
+  if(/timed? ?out|timeout/i.test(msg))
+    return'The wallet extension took too long to respond. Check that Chrome did not hide the wallet popup behind another window.';
+  return msg;
+}
+function bindProviderEvents(provider){
+  if(!provider||provider._cgBound)return;
+  provider._cgBound=true;
+  if(typeof provider.on==='function'){
+    provider.on('accountChanged',acc=>{
+      if(!acc||userDisconnected)return;
+      const a=String(acc);
+      const prev=(connectedWallet&&connectedWallet.accounts)||[];
+      const accounts=prev.includes(a)?prev:[a,...prev];
+      connectedWallet={provider,account:a,accounts};
+    });
+    provider.on('accountDisconnected',()=>{connectedWallet=null;});
+  }
+}
 const connectWallet=async()=>{
   const provider=await detectProvider(3000);
   if(!provider)throw new Error('Concordium Wallet extension not detected. Check Chrome extension site access (allow on all sites / hackathon.creativegrace.tech) and refresh.');
-  let account;
+  bindProviderEvents(provider);
+  let raw;
   if(typeof provider.requestAccounts==='function'){
-    const accs=await provider.requestAccounts();
-    account=Array.isArray(accs)?accs[0]:accs;
+    raw=await provider.requestAccounts();
   }else{
-    account=await provider.connect();
+    raw=await provider.connect();
+  }
+  const accounts=Array.isArray(raw)?raw.filter(Boolean).map(String):(raw?[String(raw)]:[]);
+  let account=accounts[0];
+  if(typeof provider.getMostRecentlySelectedAccount==='function'){
+    const selected=await provider.getMostRecentlySelectedAccount().catch(()=>undefined);
+    if(typeof selected==='string'&&selected){
+      if(!accounts.includes(selected))accounts.push(selected);
+      account=selected;
+    }
   }
   if(!account)throw new Error('wallet did not return an account');
   if(typeof provider.getSelectedChain==='function'){
@@ -844,15 +1064,21 @@ const connectWallet=async()=>{
     if(genesis&&!/^4221332d34e1694168c2a0c0b3fd0f27|^9dd9ca4d19e9393877d2c44b70f89acb/.test(String(genesis)))
       throw new Error('wallet is on an unknown chain · switch to Concordium testnet');
   }
-  return {provider,account};
+  userDisconnected=false;
+  connectedWallet={provider,account,accounts};
+  return connectedWallet;
 };
+async function getActiveWallet(){
+  if(connectedWallet&&connectedWallet.provider&&connectedWallet.account)return connectedWallet;
+  return connectWallet();
+}
 
 // ---- pin card hash flow ----
 $('pinBtn').addEventListener('click',async()=>{
   const log=$('pinLog');log.hidden=false;log.textContent='';
   try{
     pinLog('Connecting Concordium Wallet for Web…');
-    const {provider,account}=await connectWallet();
+    const {provider,account}=await getActiveWallet();
     const data=await (await fetch('/api/concordium/pin-payload')).json();
     if(!data.ok)throw new Error(data.message||data.error||'pin-payload failed');
     if(data.ownerAccount&&String(account).toLowerCase()!==String(data.ownerAccount).toLowerCase()){
@@ -875,8 +1101,8 @@ $('pinBtn').addEventListener('click',async()=>{
     );
     pinLog('Transaction submitted: '+tx);
     const a=document.createElement('a');
-    a.href='https://testnet.ccdscan.io/?dcount=1&dentity=transaction&dhash='+tx;
-    a.target='_blank';a.rel='noopener';a.textContent='View on CCDScan ↗';
+    a.href=ccdTx(tx);
+    a.target='_blank';a.rel='noopener';a.textContent='View on CCDExplorer ↗';
     log.appendChild(document.createTextNode('\n'));log.appendChild(a);
     for(let i=0;i<25;i++){
       await sleep(4000);
@@ -898,26 +1124,86 @@ function setPipe(n){
     $(id).className='slink'+(n>Number(k)+1?' done':'');
   }
 }
+let activeChallenge=null; // { challengeId, expectedMemo, payTo, expiresAt }
+let cdTimer=null;
+function setX402Busy(on){
+  ['x402Btn','x402PayBtn','anchorBtn','manualVerifyBtn'].forEach(id=>{const el=$(id);if(el)el.disabled=!!on;});
+}
+function tickCountdown(){
+  const el=$('x402Expires');
+  if(!el||!activeChallenge||!activeChallenge.expiresAt){if(cdTimer){clearInterval(cdTimer);cdTimer=null;}return;}
+  const left=Date.parse(activeChallenge.expiresAt)-Date.now();
+  if(left<=0){
+    el.textContent='Expired · request a fresh challenge';
+    activeChallenge=null;syncManualPanel();
+    clearInterval(cdTimer);cdTimer=null;
+    return;
+  }
+  const m=Math.floor(left/60000),s=Math.floor((left%60000)/1000);
+  el.textContent='Expires in '+m+'m '+s+'s';
+}
+function startCountdown(){
+  if(cdTimer)clearInterval(cdTimer);
+  tickCountdown();
+  cdTimer=setInterval(tickCountdown,1000);
+}
 function showChallenge(status,body){
   const pr=body.paymentRequirements||{};
+  activeChallenge={
+    challengeId:pr.challengeId||null,
+    expectedMemo:pr.expectedMemo||null,
+    payTo:pr.payTo||null,
+    amountMicroCcd:pr.amountMicroCcd||null,
+    expiresAt:pr.expiresAt||null,
+  };
+  syncManualPanel();
   const price=pr.amountMicroCcd?(Number(pr.amountMicroCcd)/1e6)+' CCD':'-';
   $('x402Panel').innerHTML=
     '<div class="xpanel warn"><div class="verdict"><span class="vbadge REVIEW" style="font-size:14px;padding:5px 14px">HTTP '+status+' · Payment Required</span>'+
-    '<span class="vmeta mono">'+esc(pr.scheme||'concordium-ccd-exact')+'</span></div>'+
+    '<span class="vmeta mono">'+esc(pr.scheme||'concordium-ccd-exact')+'</span>'+
+    '<span class="xcd" id="x402Expires"></span></div>'+
     '<div class="xrow">'+
+    '<span class="k">Challenge ID</span><span class="v mono">'+esc(pr.challengeId||'-')+(pr.challengeId?' <button class="copy" data-copy="'+esc(pr.challengeId)+'">Copy</button>':'')+'</span>'+
+    '<span class="k">Required Memo</span><span class="v mono">'+esc(pr.expectedMemo||'-')+(pr.expectedMemo?' <button class="copy" data-copy="'+esc(pr.expectedMemo)+'">Copy</button>':'')+'</span>'+
     '<span class="k">Price</span><span class="v mono">'+esc(price)+'</span>'+
-    '<span class="k">Network</span><span class="v mono">'+esc(pr.network||'concordium:testnet')+'</span>'+
     '<span class="k">Recipient</span><span class="v mono">'+esc(pr.payTo||'-')+(pr.payTo?' <button class="copy" data-copy="'+esc(pr.payTo)+'">Copy</button>':'')+'</span>'+
-    '<span class="k">Header</span><span class="v mono">X-PAYMENT-REQUIRED</span>'+
+    '<span class="k">Network</span><span class="v mono">'+esc(pr.network||'concordium:testnet')+'</span>'+
     '</div></div>';
+  startCountdown();
+}
+function showLocked(status,body){
+  const err=body&&body.error?String(body.error):'payment_verification_failed';
+  const msgs={
+    payment_already_used:'This transaction has already been redeemed. Send a fresh 0.1 CCD payment with a new challenge.',
+    challenge_already_used:'This challenge was already redeemed. Inspect a fresh HTTP 402 challenge.',
+    challenge_expired:'The payment challenge expired. Inspect a fresh HTTP 402 challenge.',
+    invalid_challenge:'Unknown challenge. Inspect a fresh HTTP 402 challenge first.',
+    payment_memo_mismatch:'The on-chain memo does not match this challenge ('+esc(String(body.expectedMemo||'?'))+'). Re-send with the exact memo.',
+    payment_not_finalized:'Transaction is not finalized on-chain yet. Wait a few seconds and try again.',
+    payment_wrong_recipient:'Payment went to the wrong recipient. Send 0.1 CCD to the Pay To address shown.',
+    payment_insufficient_amount:'Payment amount is below the required 0.1 CCD.',
+    payment_sender_mismatch:'The transaction sender does not match the declared payer account.',
+    payment_failed:'The transaction failed on-chain.',
+  };
+  const detail=msgs[err]||(body&&body.message?String(body.message):'Payment verification failed. Evidence stays locked.');
+  $('x402Panel').innerHTML=
+    '<div class="xpanel warn"><div class="verdict"><span class="vbadge BLOCK" style="font-size:14px;padding:5px 14px">HTTP '+status+' · Evidence Locked</span>'+
+    '<span class="vmeta mono">'+esc(err)+'</span></div>'+
+    '<div class="xrow"><span class="k">Why</span><span class="v">'+detail+'</span></div></div>';
 }
 function showUnlocked(body){
   const rec=body.receipt||{};
+  activeChallenge=null;syncManualPanel();
   const intel=(body.intelligence||[]).slice(0,5);
+  const shortA=a=>a?String(a).slice(0,6)+'…'+String(a).slice(-5):'-';
   $('x402Panel').innerHTML=
-    '<div class="xpanel good flash"><div class="verdict"><span class="vbadge ALLOW" style="font-size:14px;padding:5px 14px">HTTP 200 OK · Evidence Unlocked</span>'+
+    '<div class="xpanel good flash"><div class="verdict"><span class="vbadge ALLOW" style="font-size:14px;padding:5px 14px">HTTP 200 OK · Payment Confirmed On-Chain</span>'+
     (rec.callerBadgeVerified?'<span class="pill em">Caller Badge Verified</span>':'')+'</div>'+
-    (rec.txHash?'<div style="margin-top:8px"><a class="mono" href="'+esc(rec.explorerUrl||ccdTx(rec.txHash))+'" target="_blank" rel="noopener">Receipt · '+esc(shortHash(rec.txHash,20))+' ↗</a></div>':'')+
+    '<div class="xrc"><div class="prow"><span class="pk">Tx Hash</span><span class="pv mono">'+esc(rec.txHash||'-')+(rec.txHash?' <button class="copy" data-copy="'+esc(rec.txHash)+'">Copy</button> <a class="rlink" href="'+esc(rec.explorerUrl||ccdTx(rec.txHash))+'" target="_blank" rel="noopener">CCDExplorer ↗</a>':'')+'</span></div>'+
+    '<div class="prow"><span class="pk">From → To</span><span class="pv mono">'+esc(shortA(rec.payerAccount))+' → '+esc(shortA(rec.payTo))+'</span></div>'+
+    '<div class="prow"><span class="pk">Amount</span><span class="pv mono">'+esc(rec.amountMicroCcd?(Number(rec.amountMicroCcd)/1e6)+' CCD':'0.1 CCD')+'</span></div>'+
+    (rec.challengeId?'<div class="prow"><span class="pk">Challenge ID</span><span class="pv mono">'+esc(rec.challengeId)+'</span></div>':'')+
+    '<div class="prow"><span class="pk">Verified At</span><span class="pv mono">'+esc(rec.verifiedAt?String(rec.verifiedAt).slice(0,19).replace('T',' ')+' UTC':'-')+'</span></div></div>'+
     (intel.length?'<div class="intel">'+intel.map(v=>
       '<div class="icard"><div class="iq">'+esc(v.question||'Evidence verdict')+'</div>'+
       '<div class="irow"><span class="pill '+(v.direction==='yes'?'em':v.direction==='no'?'no':'')+'">'+esc(v.direction||'?')+'</span>'+
@@ -932,78 +1218,94 @@ function xError(msg,retry){
   $('x402Retry').addEventListener('click',()=>{b.hidden=true;if(retry)retry();});
 }
 
-let x402Cache={t:0,res:null};
 async function fetchX402(header){
   const r=await fetch('/api/concordium/x402/evidence',header?{headers:{'X-PAYMENT':header}}:{});
   return{status:r.status,statusText:r.statusText||'',body:await r.json()};
 }
-async function prefetchX402(){
-  if(Date.now()-x402Cache.t<15000)return;
-  try{x402Cache={t:Date.now(),res:await fetchX402()};}catch(e){}
+function syncManualPanel(){
+  const c=activeChallenge;
+  $('mPayTo').textContent=c&&c.payTo?c.payTo:'Inspect a challenge first';
+  $('mMemo').textContent=c&&c.expectedMemo?c.expectedMemo:'Inspect a challenge first';
+  const cp=$('mCopyPayTo');if(c&&c.payTo){cp.hidden=false;cp.dataset.copy=c.payTo;}else cp.hidden=true;
+  const cm=$('mCopyMemo');if(c&&c.expectedMemo){cm.hidden=false;cm.dataset.copy=c.expectedMemo;}else cm.hidden=true;
 }
-const x402Btn=$('x402Btn'),x402PayBtn=$('x402PayBtn'),x402ReplayBtn=$('x402ReplayBtn');
-x402Btn.addEventListener('mouseenter',prefetchX402);
-x402Btn.addEventListener('focus',prefetchX402);
+function renderA2AQuickstart(){
+  const verify=(lastStatus&&lastStatus.verifyUrl)||(ORIGIN+'/api/concordium/verify-badge');
+  const cmds=[
+    'curl -s '+ORIGIN+'/.well-known/agent-card.json',
+    'curl -si '+ORIGIN+'/api/concordium/x402/evidence | head -20',
+    'curl -s "'+verify+'"',
+  ];
+  $('a2aBody').innerHTML=cmds.map(c=>
+    '<div class="a2a-cmd"><code>'+esc(c)+'</code><button class="copy" data-copy="'+esc(c)+'">Copy</button></div>'
+  ).join('');
+}
+const x402Btn=$('x402Btn'),x402PayBtn=$('x402PayBtn');
 x402Btn.addEventListener('click',async()=>{
   try{
+    setX402Busy(true);
     setPipe(1);
-    const res=(Date.now()-x402Cache.t<15000)?x402Cache.res:await fetchX402();
-    x402Cache={t:Date.now(),res};
+    const res=await fetchX402();
     showChallenge(res.status,res.body);
     show('x402Out','HTTP '+res.status+' '+res.statusText+'\n\n'+JSON.stringify(res.body,null,2));
     setPipe(2);
   }catch(e){xError('Request failed: '+(e&&e.message?e.message:e),()=>x402Btn.click());}
+  finally{setX402Busy(false);}
 });
 
-// replay: prefetch recorded receipt verification on intent
-let replayCache={t:0,res:null,hash:null};
-function replayHeader(){
-  const r=lastStatus&&lastStatus.latestX402Receipt;
-  if(!r||!r.txHash)return null;
-  return btoa(JSON.stringify({txHash:r.txHash,payerAccount:r.payerAccount,payerBadge:r.payerBadge||undefined}));
+// Method B: pay from any wallet or CLI, then paste the txHash.
+async function ensureChallenge(){
+  if(activeChallenge&&activeChallenge.challengeId&&
+     (!activeChallenge.expiresAt||Date.parse(activeChallenge.expiresAt)>Date.now()+30000))
+    return activeChallenge;
+  const res=await fetchX402();
+  showChallenge(res.status,res.body);setPipe(2);
+  return activeChallenge;
 }
-async function prefetchReplay(){
-  const h=replayHeader();if(!h)return;
-  if(replayCache.hash===h&&Date.now()-replayCache.t<15000)return;
-  try{replayCache={t:Date.now(),hash:h,res:await fetchX402(h)};}catch(e){}
-}
-x402ReplayBtn.addEventListener('mouseenter',prefetchReplay);
-x402ReplayBtn.addEventListener('focus',prefetchReplay);
-x402ReplayBtn.addEventListener('click',async()=>{
-  const h=replayHeader();
-  if(!h){show('x402Out','No recorded x402 receipt yet.');return;}
+$('mFreshBtn').addEventListener('click',async()=>{
+  try{activeChallenge=null;await ensureChallenge();}
+  catch(e){xError('Request failed: '+(e&&e.message?e.message:e));}
+});
+$('manualVerifyBtn').addEventListener('click',async()=>{
+  const tx=$('manualTxInput').value.trim();
+  if(!/^[0-9a-fA-F]{64}$/.test(tx)){xError('Paste a 64-character hex transaction hash from Concordium wallet.');return;}
   try{
-    const res=(replayCache.hash===h&&Date.now()-replayCache.t<15000)?replayCache.res:await fetchX402(h);
-    replayCache={t:Date.now(),hash:h,res};
-    await sleep(80);
-    if(res.status===200){setPipe(5);showUnlocked(res.body);}
-    else{setPipe(2);showChallenge(res.status,res.body);}
-    const r=lastStatus&&lastStatus.latestX402Receipt;
-    show('x402Out','Replaying recorded receipt '+((r&&r.txHash)||'')+'\n\nHTTP '+res.status+'\n\n'+JSON.stringify(res.body,null,2));
-  }catch(e){xError('Request failed: '+(e&&e.message?e.message:e),()=>x402ReplayBtn.click());}
+    setX402Busy(true);$('x402Banner').hidden=true;
+    const ch=await ensureChallenge();
+    if(!ch||!ch.challengeId)throw new Error('no active challenge');
+    const res=await fetchX402(btoa(JSON.stringify({txHash:tx,challengeId:ch.challengeId})));
+    if(res.status===200){
+      setPipe(5);showUnlocked(res.body);show('x402Out',res.body);
+      $('manualTxInput').value='';
+      loadStatus();loadAudit();
+    }else{
+      setPipe(2);showLocked(res.status,res.body);
+      show('x402Out','HTTP '+res.status+'\n\n'+JSON.stringify(res.body,null,2));
+    }
+  }catch(e){xError('Request failed: '+(e&&e.message?e.message:e),()=>$('manualVerifyBtn').click());}
+  finally{setX402Busy(false);}
 });
 
-// pay flow: optimistic UI + reconcile + rollback
+// Method A: 1-click browser extension pay flow.
 let payInFlight=false;
 x402PayBtn.addEventListener('click',async()=>{
   if(payInFlight)return;
-  payInFlight=true;x402PayBtn.disabled=true;
+  payInFlight=true;setX402Busy(true);
   $('x402Banner').hidden=true;
   const out=$('payLog');out.hidden=false;out.textContent='';
   const xLog=m=>out.appendChild(document.createTextNode((out.childNodes.length?'\n':'')+m));
   const prevReceipt=lastStatus&&lastStatus.latestX402Receipt;
   try{
     xLog('Connecting wallet…');setPipe(2);
-    const {provider,account}=await connectWallet();
-    const ch=await fetchX402();
-    const req=ch.body.paymentRequirements||{};
-    if(!req.payTo)throw new Error('no payment requirements returned');
-    xLog('Sending '+(Number(req.amountMicroCcd)/1e6)+' CCD to '+req.payTo+'…');
+    const {provider,account}=await getActiveWallet();
+    const ch=await ensureChallenge();
+    if(!ch||!ch.payTo)throw new Error('no payment requirements returned');
+    xLog('Sending '+(Number(ch.amountMicroCcd)/1e6)+' CCD to '+ch.payTo+' with memo '+ch.expectedMemo+'…');
     const sdk=await import('https://esm.sh/@concordium/web-sdk@12.0.2');
-    const memo=cborMemo(sdk,'x402:cg-research:'+(req.agentBadge||'agent')+':'+Date.now());
+    const memo=cborMemo(sdk,ch.expectedMemo);
     const tx=await provider.sendTransaction(account,sdk.AccountTransactionType.TransferWithMemo,{
-      amount:sdk.CcdAmount.fromMicroCcd(BigInt(req.amountMicroCcd)),
-      toAddress:sdk.AccountAddress.fromBase58(req.payTo),
+      amount:sdk.CcdAmount.fromMicroCcd(BigInt(ch.amountMicroCcd)),
+      toAddress:sdk.AccountAddress.fromBase58(ch.payTo),
       memo,
     });
     xLog('Payment submitted: '+tx);
@@ -1012,7 +1314,7 @@ x402PayBtn.addEventListener('click',async()=>{
     renderReceipts(lastStatus);setPipe(3);
     const link=document.createElement('a');link.href=ccdTx(tx);link.target='_blank';link.rel='noopener';link.textContent='View on CCDExplorer ↗';
     out.appendChild(document.createTextNode('\n'));out.appendChild(link);
-    const header=btoa(JSON.stringify({txHash:tx,payerAccount:account,payerBadge:req.agentBadge||undefined}));
+    const header=btoa(JSON.stringify({txHash:tx,payerAccount:account,challengeId:ch.challengeId}));
     xLog('Waiting for on-chain finalization…');
     for(let i=0;i<25;i++){
       await sleep(3000);
@@ -1026,6 +1328,7 @@ x402PayBtn.addEventListener('click',async()=>{
         loadStatus();loadAudit();return;
       }
       if(body.error!=='payment_not_finalized'&&body.error!=='payment_verification_failed'){
+        showLocked(r.status,body);
         throw new Error('Verification error ('+r.status+'): '+(body.error||JSON.stringify(body)));
       }
     }
@@ -1034,10 +1337,10 @@ x402PayBtn.addEventListener('click',async()=>{
     // rollback optimistic receipt tile
     lastStatus=Object.assign({},lastStatus,{latestX402Receipt:prevReceipt});
     renderReceipts(lastStatus);setPipe(0);
-    xError(e&&e.message?e.message:String(e),()=>x402PayBtn.click());
+    xError(humanWalletError(e),()=>x402PayBtn.click());
     xLog('Error: '+(e&&e.message?e.message:e));
   }finally{
-    payInFlight=false;x402PayBtn.disabled=false;
+    payInFlight=false;setX402Busy(false);
   }
 });
 
@@ -1052,7 +1355,7 @@ $('anchorBtn').addEventListener('click',async()=>{
   let optRow=null;
   try{
     aLog('Connecting wallet…');
-    const {provider,account}=await connectWallet();
+    const {provider,account}=await getActiveWallet();
     const audit=await (await fetch('/api/concordium/audit')).json();
     if(!audit.latestHash)throw new Error('no audit entries yet · nothing to anchor');
     const sdk=await import('https://esm.sh/@concordium/web-sdk@12.0.2');

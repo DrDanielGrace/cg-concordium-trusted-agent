@@ -9,17 +9,17 @@ export const CONCORDIUM_CONTRACTS = {
   testnet: {
     cis8004: { index: 12802, subindex: 0 },
     cis8: { index: 12801, subindex: 0 },
-    explorerBase: "https://testnet.ccdscan.io",
+    explorerBase: "https://ccdexplorer.io/testnet",
   },
   mainnet: {
     cis8004: { index: 10082, subindex: 0 },
     cis8: { index: 10081, subindex: 0 },
-    explorerBase: "https://ccdscan.io",
+    explorerBase: "https://ccdexplorer.io/mainnet",
   },
   devnet: {
     cis8004: { index: 12802, subindex: 0 },
     cis8: { index: 12801, subindex: 0 },
-    explorerBase: "https://testnet.ccdscan.io",
+    explorerBase: "https://ccdexplorer.io/testnet",
   },
 } as const;
 

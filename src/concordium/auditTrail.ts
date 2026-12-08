@@ -359,13 +359,13 @@ export async function verifyAndRecordAuditAnchor(input: {
       body: { error: "anchor_tx_not_finalized", txStatus: status ?? "unknown" },
     };
   }
-  if (typeof txStatus.outcome === "string" && txStatus.outcome !== "success") {
+  if (txStatus.outcome !== "success") {
     return {
       status: 402,
-      body: { error: "anchor_tx_failed", outcome: txStatus.outcome },
+      body: { error: "anchor_tx_failed", outcome: txStatus.outcome ?? "missing" },
     };
   }
-  if (typeof txStatus.sender === "string" && txStatus.sender !== anchoredBy) {
+  if (typeof txStatus.sender !== "string" || txStatus.sender !== anchoredBy) {
     return { status: 402, body: { error: "anchor_sender_mismatch" } };
   }
 

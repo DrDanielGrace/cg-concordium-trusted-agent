@@ -29,8 +29,11 @@ import {
 import { evaluateCounterpartyPolicy } from "../src/concordium/policy.js";
 import {
   buildPaymentRequirements,
+  decodeCborTextMemo,
   handleX402EvidenceRequest,
+  issueX402Challenge,
   parseXPaymentHeader,
+  verifyX402ReceiptProof,
 } from "../src/concordium/x402.js";
 import { createServerApp } from "../src/server.js";
 
@@ -96,6 +99,51 @@ const PAYER = "4BvtFmNqRzXyHjKdPsTwGhCaEvUiWnMpQ";
 
 function xPaymentHeader(obj: unknown): string {
   return Buffer.from(JSON.stringify(obj), "utf8").toString("base64");
+}
+
+function encodeCborTextMemo(str: string): string {
+  const bytes = Buffer.from(str, "utf8");
+  const head =
+    bytes.length < 24 ? Buffer.from([0x60 + bytes.length]) : Buffer.from([0x78, bytes.length]);
+  return Buffer.concat([head, bytes]).toString("hex");
+}
+
+/**
+ * Issues a real challenge row, then redeems it against a mock on-chain tx
+ * carrying the challenge's expected memo.
+ */
+async function payWithChallenge(
+  cfg: ConcordiumConfig,
+  db: Database.Database,
+  txStatus: Record<string, unknown> = {},
+  payPayload: Record<string, unknown> = {},
+  mcpOverrides: Record<string, unknown> = {},
+) {
+  const ch = issueX402Challenge(db, cfg);
+  const fullTx = {
+    status: "finalized",
+    outcome: "success",
+    to: ch.payTo,
+    sender: PAYER,
+    amount: "100000",
+    memo: encodeCborTextMemo(ch.expectedMemo),
+    ...txStatus,
+  };
+  return handleX402EvidenceRequest({
+    reqHeader: xPaymentHeader({
+      txHash: TX,
+      payerAccount: PAYER,
+      challengeId: ch.challengeId,
+      ...payPayload,
+    }),
+    cfg,
+    db,
+    mcpClient: mockMcp({
+      checkTxStatus: async () => fullTx,
+      ...mcpOverrides,
+    }),
+    resourceUrl: "https://x.test/r",
+  });
 }
 
 describe("agent card serving", () => {
@@ -490,18 +538,40 @@ describe("x402", () => {
     expect(parseXPaymentHeader("!!!not-base64!!!").ok).toBe(false);
     expect(
       parseXPaymentHeader(
-        xPaymentHeader({ txHash: "short", payerAccount: PAYER }),
+        xPaymentHeader({ txHash: "short", challengeId: "ab".repeat(12) }),
       ).ok,
     ).toBe(false);
+    // challengeId is required
+    expect(
+      parseXPaymentHeader(xPaymentHeader({ txHash: TX, payerAccount: PAYER }))
+        .ok,
+    ).toBe(false);
+    // payerAccount is optional
     const good = parseXPaymentHeader(
-      xPaymentHeader({ txHash: TX, payerAccount: PAYER }),
+      xPaymentHeader({ txHash: TX, challengeId: "ab".repeat(12) }),
     );
     expect(good.ok).toBe(true);
-    if (good.ok) expect(good.payload.txHash).toBe(TX);
+    if (good.ok) {
+      expect(good.payload.txHash).toBe(TX);
+      expect(good.payload.payerAccount).toBeUndefined();
+    }
+    const withPayer = parseXPaymentHeader(
+      xPaymentHeader({
+        txHash: TX,
+        payerAccount: PAYER,
+        challengeId: "ab".repeat(12),
+      }),
+    );
+    expect(withPayer.ok).toBe(true);
+    if (withPayer.ok) expect(withPayer.payload.payerAccount).toBe(PAYER);
     // base58 alphabet rejects 0, O, I, l
     expect(
       parseXPaymentHeader(
-        xPaymentHeader({ txHash: TX, payerAccount: "0OIl" + "a".repeat(20) }),
+        xPaymentHeader({
+          txHash: TX,
+          payerAccount: "0OIl" + "a".repeat(20),
+          challengeId: "ab".repeat(12),
+        }),
       ).ok,
     ).toBe(false);
   });
@@ -521,6 +591,9 @@ describe("x402", () => {
       Buffer.from(r.headers!["X-PAYMENT-REQUIRED"], "base64").toString("utf8"),
     ) as Record<string, unknown>;
     expect(decoded.scheme).toBe("concordium-ccd-exact");
+    expect(decoded.challengeId).toMatch(/^[0-9a-f]{24}$/);
+    expect(decoded.expectedMemo).toBe(`x402:${decoded.challengeId}`);
+    expect(decoded.expiresAt).toBeTruthy();
     db.close();
   });
 
@@ -537,31 +610,17 @@ describe("x402", () => {
     expect(bad.status).toBe(400);
     expect(bad.body.error).toBe("invalid_payment_header");
 
-    const pending = await handleX402EvidenceRequest({
-      reqHeader: xPaymentHeader({ txHash: TX, payerAccount: PAYER }),
-      cfg,
-      db,
-      mcpClient: mockMcp({
-        checkTxStatus: async () => ({ status: "received" }),
-      }),
-      resourceUrl: "https://x.test/r",
-    });
+    const pending = await payWithChallenge(cfg, db, { status: "received" });
     expect(pending.status).toBe(402);
     expect(pending.body.error).toBe("payment_not_finalized");
 
-    const badBadge = await handleX402EvidenceRequest({
-      reqHeader: xPaymentHeader({
-        txHash: TX,
-        payerAccount: PAYER,
-        payerBadge: "callerbadge99",
-      }),
+    const badBadge = await payWithChallenge(
       cfg,
       db,
-      mcpClient: mockMcp({
-        checkBadge: async () => ({ badge_valid: false }),
-      }),
-      resourceUrl: "https://x.test/r",
-    });
+      {},
+      { payerBadge: "callerbadge99" },
+      { checkBadge: async () => ({ badge_valid: false }) },
+    );
     expect(badBadge.status).toBe(403);
     expect(badBadge.body.error).toBe("caller_badge_invalid");
     db.close();
@@ -571,16 +630,8 @@ describe("x402", () => {
     const cfg = testCfg(tmpDir());
     const db = openAuditDb(":memory:");
     seedVerdict(db, "hidden note");
-    const r = await handleX402EvidenceRequest({
-      reqHeader: xPaymentHeader({
-        txHash: TX,
-        payerAccount: PAYER,
-        payerBadge: "callerbadge99",
-      }),
-      cfg,
-      db,
-      mcpClient: mockMcp(),
-      resourceUrl: "https://x.test/r",
+    const r = await payWithChallenge(cfg, db, {}, {
+      payerBadge: "callerbadge99",
     });
     expect(r.status).toBe(200);
     const body = r.body as {
@@ -612,7 +663,17 @@ describe("public HTTP surface", () => {
     const cfg = testCfg(dir);
     const db = openAuditDb(join(dir, "audit.sqlite"));
     seedVerdict(db, "top secret judge note");
-    const mcp = mockMcp();
+    let capturedMemo = "";
+    const mcp = mockMcp({
+      checkTxStatus: async () => ({
+        status: "finalized",
+        outcome: "success",
+        to: cfg.concordiumOwnerAccount,
+        sender: PAYER,
+        amount: "100000",
+        memo: capturedMemo,
+      }),
+    });
 
     const server = createServerApp({ cfg, db, mcpClient: mcp, port: 0 });
     await new Promise<void>((r) => server.once("listening", r));
@@ -639,9 +700,10 @@ describe("public HTTP surface", () => {
       expect(concCsp).toContain("chrome-extension:");
 
       // wallet action buttons are wired into the page
-      for (const id of ["x402PayBtn", "x402ReplayBtn", "anchorBtn"]) {
+      for (const id of ["x402Btn", "x402PayBtn", "anchorBtn"]) {
         expect(html).toContain(`id="${id}"`);
       }
+      expect(html).not.toContain("x402ReplayBtn");
 
       // healthz
       expect((await fetch(`${base}/healthz`)).status).toBe(200);
@@ -690,11 +752,18 @@ describe("public HTTP surface", () => {
       const c402 = await fetch(`${base}/api/concordium/x402/evidence`);
       expect(c402.status).toBe(402);
       expect(c402.headers.get("x-payment-required")).toBeTruthy();
+      const chBody = (await c402.json()) as {
+        paymentRequirements: { challengeId: string; expectedMemo: string };
+      };
+      capturedMemo = encodeCborTextMemo(
+        chBody.paymentRequirements.expectedMemo,
+      );
       const c200 = await fetch(`${base}/api/concordium/x402/evidence`, {
         headers: {
           "X-PAYMENT": xPaymentHeader({
             txHash: TX,
             payerAccount: PAYER,
+            challengeId: chBody.paymentRequirements.challengeId,
             payerBadge: "callerbadge99",
           }),
         },
@@ -732,34 +801,10 @@ describe("public HTTP surface", () => {
 });
 
 describe("strict x402 on-chain verification", () => {
-  const fullTx = (
-    cfg: ConcordiumConfig,
-    over: Record<string, unknown> = {},
-  ) => ({
-    status: "finalized",
-    outcome: "success",
-    to: cfg.concordiumOwnerAccount,
-    sender: PAYER,
-    amount: "100000",
-    ...over,
-  });
-  const pay = (
-    cfg: ConcordiumConfig,
-    db: Database.Database,
-    txStatus: Record<string, unknown>,
-  ) =>
-    handleX402EvidenceRequest({
-      reqHeader: xPaymentHeader({ txHash: TX, payerAccount: PAYER }),
-      cfg,
-      db,
-      mcpClient: mockMcp({ checkTxStatus: async () => txStatus }),
-      resourceUrl: "https://x.test/r",
-    });
-
   it("402s with payment_failed on a non-success outcome", async () => {
     const cfg = testCfg(tmpDir());
     const db = openAuditDb(":memory:");
-    const r = await pay(cfg, db, fullTx(cfg, { outcome: "reject" }));
+    const r = await payWithChallenge(cfg, db, { outcome: "reject" });
     expect(r.status).toBe(402);
     expect(r.body.error).toBe("payment_failed");
     expect(r.body.outcome).toBe("reject");
@@ -769,7 +814,7 @@ describe("strict x402 on-chain verification", () => {
   it("402s with payment_wrong_recipient when `to` is not the owner", async () => {
     const cfg = testCfg(tmpDir());
     const db = openAuditDb(":memory:");
-    const r = await pay(cfg, db, fullTx(cfg, { to: PAYER }));
+    const r = await payWithChallenge(cfg, db, { to: PAYER });
     expect(r.status).toBe(402);
     expect(r.body.error).toBe("payment_wrong_recipient");
     expect(r.body.expected).toBe(cfg.concordiumOwnerAccount);
@@ -780,11 +825,18 @@ describe("strict x402 on-chain verification", () => {
   it("402s with payment_sender_mismatch when tx sender differs", async () => {
     const cfg = testCfg(tmpDir());
     const db = openAuditDb(":memory:");
-    const r = await pay(
-      cfg,
-      db,
-      fullTx(cfg, { sender: cfg.concordiumOwnerAccount }),
-    );
+    const r = await payWithChallenge(cfg, db, {
+      sender: cfg.concordiumOwnerAccount,
+    });
+    expect(r.status).toBe(402);
+    expect(r.body.error).toBe("payment_sender_mismatch");
+    db.close();
+  });
+
+  it("402s with payment_sender_mismatch when the chain reports no sender", async () => {
+    const cfg = testCfg(tmpDir());
+    const db = openAuditDb(":memory:");
+    const r = await payWithChallenge(cfg, db, { sender: undefined });
     expect(r.status).toBe(402);
     expect(r.body.error).toBe("payment_sender_mismatch");
     db.close();
@@ -793,7 +845,7 @@ describe("strict x402 on-chain verification", () => {
   it("402s with payment_insufficient_amount on underpayment", async () => {
     const cfg = testCfg(tmpDir());
     const db = openAuditDb(":memory:");
-    const r = await pay(cfg, db, fullTx(cfg, { amount: "50000" }));
+    const r = await payWithChallenge(cfg, db, { amount: "50000" });
     expect(r.status).toBe(402);
     expect(r.body.error).toBe("payment_insufficient_amount");
     expect(r.body.requiredMicroCcd).toBe("100000");
@@ -801,17 +853,237 @@ describe("strict x402 on-chain verification", () => {
     db.close();
   });
 
+  it("402s with payment_memo_mismatch when the on-chain memo differs", async () => {
+    const cfg = testCfg(tmpDir());
+    const db = openAuditDb(":memory:");
+    const r = await payWithChallenge(cfg, db, {
+      memo: encodeCborTextMemo("x402:other"),
+    });
+    expect(r.status).toBe(402);
+    expect(r.body.error).toBe("payment_memo_mismatch");
+    db.close();
+  });
+
+  it("200s on a manual txHash-only header (no payerAccount) and records the on-chain sender", async () => {
+    const cfg = testCfg(tmpDir());
+    const db = openAuditDb(":memory:");
+    const r = await payWithChallenge(
+      cfg,
+      db,
+      {},
+      { payerAccount: undefined },
+    );
+    expect(r.status).toBe(200);
+    const body = r.body as { receipt: { payerAccount: string } };
+    expect(body.receipt.payerAccount).toBe(PAYER);
+    db.close();
+  });
+
+  it("402s when an explicitly declared payerAccount conflicts with the sender", async () => {
+    const cfg = testCfg(tmpDir());
+    const db = openAuditDb(":memory:");
+    const r = await payWithChallenge(
+      cfg,
+      db,
+      {},
+      { payerAccount: cfg.concordiumOwnerAccount },
+    );
+    expect(r.status).toBe(402);
+    expect(r.body.error).toBe("payment_sender_mismatch");
+    db.close();
+  });
+
   it("200s with explorerUrl on a fully verified wallet-proxy tx", async () => {
     const cfg = testCfg(tmpDir());
     const db = openAuditDb(":memory:");
     seedVerdict(db, "note");
-    const r = await pay(cfg, db, fullTx(cfg));
+    const r = await payWithChallenge(cfg, db);
     expect(r.status).toBe(200);
     const body = r.body as { receipt: { explorerUrl: string } };
     expect(body.receipt.explorerUrl).toBe(
       `https://ccdexplorer.io/testnet/transaction/${TX}`,
     );
     db.close();
+  });
+});
+
+describe("decodeCborTextMemo", () => {
+  it("round-trips RFC 8949 text memos", () => {
+    expect(decodeCborTextMemo(encodeCborTextMemo("x402:abc123"))).toBe(
+      "x402:abc123",
+    );
+    expect(
+      decodeCborTextMemo(
+        encodeCborTextMemo(
+          "x402:0123456789abcdef0123456789abcdef0123456789abcdef",
+        ),
+      ),
+    ).toBe("x402:0123456789abcdef0123456789abcdef0123456789abcdef");
+  });
+
+  it("rejects malformed or non-text input", () => {
+    expect(decodeCborTextMemo("zz")).toBeNull();
+    expect(decodeCborTextMemo("")).toBeNull();
+    expect(decodeCborTextMemo("ff")).toBeNull();
+    expect(decodeCborTextMemo("abc")).toBeNull();
+  });
+});
+
+describe("x402 anti-replay", () => {
+  it("blocks the same tx hash under a new challenge", async () => {
+    const cfg = testCfg(tmpDir());
+    const db = openAuditDb(":memory:");
+    const first = await payWithChallenge(cfg, db);
+    expect(first.status).toBe(200);
+    const second = await payWithChallenge(cfg, db);
+    expect(second.status).toBe(402);
+    expect(second.body.error).toBe("payment_already_used");
+    db.close();
+  });
+
+  it("blocks a tx hash already present in the audit trail", async () => {
+    const cfg = testCfg(tmpDir());
+    const db = openAuditDb(":memory:");
+    appendAuditEvent(db, {
+      externalKey: `x402_tx:${TX}`,
+      eventType: "x402_payment_verified",
+      summary: "pre-existing",
+      payload: { txHash: TX },
+    });
+    const r = await payWithChallenge(cfg, db);
+    expect(r.status).toBe(402);
+    expect(r.body.error).toBe("payment_already_used");
+    db.close();
+  });
+
+  it("blocks reusing a consumed challenge with a different tx", async () => {
+    const cfg = testCfg(tmpDir());
+    const db = openAuditDb(":memory:");
+    const ch = issueX402Challenge(db, cfg);
+    const fullTx = (txHash: string) => ({
+      status: "finalized",
+      outcome: "success",
+      to: ch.payTo,
+      sender: PAYER,
+      amount: "100000",
+      memo: encodeCborTextMemo(ch.expectedMemo),
+      txHash,
+    });
+    const mcp = mockMcp({
+      checkTxStatus: async () => fullTx(TX),
+    });
+    const first = await handleX402EvidenceRequest({
+      reqHeader: xPaymentHeader({
+        txHash: TX,
+        payerAccount: PAYER,
+        challengeId: ch.challengeId,
+      }),
+      cfg,
+      db,
+      mcpClient: mcp,
+      resourceUrl: "https://x.test/r",
+    });
+    expect(first.status).toBe(200);
+    const second = await handleX402EvidenceRequest({
+      reqHeader: xPaymentHeader({
+        txHash: "cd".repeat(32),
+        payerAccount: PAYER,
+        challengeId: ch.challengeId,
+      }),
+      cfg,
+      db,
+      mcpClient: mockMcp({
+        checkTxStatus: async () => fullTx("cd".repeat(32)),
+      }),
+      resourceUrl: "https://x.test/r",
+    });
+    expect(second.status).toBe(402);
+    expect(second.body.error).toBe("challenge_already_used");
+    db.close();
+  });
+
+  it("blocks an expired challenge", async () => {
+    const cfg = testCfg(tmpDir());
+    const db = openAuditDb(":memory:");
+    const ch = issueX402Challenge(db, cfg);
+    db.prepare("UPDATE x402_challenges SET expires_at = ? WHERE challenge_id = ?")
+      .run(new Date(Date.now() - 1000).toISOString(), ch.challengeId);
+    const r = await handleX402EvidenceRequest({
+      reqHeader: xPaymentHeader({
+        txHash: TX,
+        payerAccount: PAYER,
+        challengeId: ch.challengeId,
+      }),
+      cfg,
+      db,
+      mcpClient: mockMcp({
+        checkTxStatus: async () => ({
+          status: "finalized",
+          outcome: "success",
+          to: ch.payTo,
+          sender: PAYER,
+          amount: "100000",
+          memo: encodeCborTextMemo(ch.expectedMemo),
+        }),
+      }),
+      resourceUrl: "https://x.test/r",
+    });
+    expect(r.status).toBe(402);
+    expect(r.body.error).toBe("challenge_expired");
+    db.close();
+  });
+
+  it("blocks an unknown challengeId", async () => {
+    const cfg = testCfg(tmpDir());
+    const db = openAuditDb(":memory:");
+    const r = await handleX402EvidenceRequest({
+      reqHeader: xPaymentHeader({
+        txHash: TX,
+        payerAccount: PAYER,
+        challengeId: "ef".repeat(12),
+      }),
+      cfg,
+      db,
+      mcpClient: mockMcp(),
+      resourceUrl: "https://x.test/r",
+    });
+    expect(r.status).toBe(402);
+    expect(r.body.error).toBe("invalid_challenge");
+    db.close();
+  });
+});
+
+describe("x402 verify-receipt endpoint", () => {
+  it("returns a read-only proof that can never unlock evidence", async () => {
+    const { server, base, db } = await startConcordiumServer(
+      tmpDir(),
+      mockMcp({
+        checkTxStatus: async () => ({
+          status: "finalized",
+          outcome: "success",
+          to: "3sMinES7P6Vh87WbaaM3UgWVuMgQpiLTPyb1ntcF8nUfvPeBzy",
+          sender: PAYER,
+          amount: "100000",
+          memo: encodeCborTextMemo("x402:redeemed"),
+        }),
+      }),
+      true,
+    );
+    try {
+      const res = await fetch(
+        `${base}/api/concordium/x402/verify-receipt?txHash=${TX}`,
+      );
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as Record<string, unknown>;
+      expect(body.canUnlock).toBe(false);
+      expect(body.recipientMatchesOwner).toBe(true);
+      expect(body.amountSufficient).toBe(true);
+      expect(body.memoText).toBe("x402:redeemed");
+      expect(body.intelligence).toBeUndefined();
+    } finally {
+      server.close();
+      db.close();
+    }
   });
 });
 
@@ -1152,13 +1424,56 @@ describe("on-chain receipts in status", () => {
       const s3 = (await (
         await fetch(`${base}/api/concordium/status`)
       ).json()) as {
-        onChainReceipts: { kind: string }[];
+        onChainReceipts: { kind: string; payerAccount?: string | null }[];
         onChainReceiptsCount: number;
       };
       expect(s3.onChainReceiptsCount).toBe(n0 + 2);
       const kinds = s3.onChainReceipts.map((r) => r.kind);
       expect(kinds).toContain("x402_payment");
       expect(kinds).toContain("audit_anchor");
+      // newest first: live dynamic events lead, static register/setAgentURI last
+      expect(kinds[0]).toBe("audit_anchor");
+      expect(kinds[kinds.length - 2]).toBe("setAgentURI");
+      expect(kinds[kinds.length - 1]).toBe("register");
+    } finally {
+      server.close();
+      db.close();
+    }
+  });
+});
+
+describe("audit export endpoint", () => {
+  it("serves a downloadable EU AI Act proof bundle with no secrets", async () => {
+    const { server, base, db, cfg } = await startConcordiumServer(
+      tmpDir(),
+      mockMcp(),
+      true,
+    );
+    try {
+      seedVerdict(db, "confidential judge note");
+      const res = await fetch(`${base}/api/concordium/audit/export`);
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-disposition")).toContain("attachment");
+      expect(res.headers.get("content-disposition")).toContain(
+        "cg-eu-ai-act-audit-proof.json",
+      );
+      expect(res.headers.get("cache-control")).toBe("no-store");
+      const bundle = (await res.json()) as {
+        standard: string;
+        agent: { agentCardSha256: string; name: string };
+        chain: { valid: boolean; totalEntries: number };
+        verificationFormula: string;
+        entries: unknown[];
+      };
+      expect(bundle.standard).toContain("EU AI Act");
+      expect(bundle.agent.agentCardSha256).toBe(
+        getServedAgentCard(cfg).sha256,
+      );
+      expect(bundle.chain.valid).toBe(true);
+      expect(bundle.chain.totalEntries).toBeGreaterThanOrEqual(1);
+      expect(JSON.stringify(bundle)).not.toContain(
+        "confidential judge note",
+      );
     } finally {
       server.close();
       db.close();
