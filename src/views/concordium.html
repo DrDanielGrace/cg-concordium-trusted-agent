@@ -284,6 +284,13 @@ details.xmanual>summary:hover{color:var(--ind)}
 }
 .a2a-cmd code{flex:1;min-width:0;overflow-x:auto;white-space:nowrap;color:var(--muted)}
 .a2a-cmd .copy{flex:none}
+#x402Card{display:flex;flex-direction:column}
+.x402-actions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-block:14px 4px}
+.x402-actions .cta{width:100%;justify-content:center;padding-block:11px;padding-inline:16px}
+@media(max-width:640px){.x402-actions{grid-template-columns:1fr}}
+.x402-drawers{margin-block-start:auto;padding-block-start:10px;display:flex;flex-direction:column;gap:8px}
+.x402-drawers .xmanual{margin-block-start:0}
+details.xmanual summary:focus-visible{outline:2px solid var(--ind2);outline-offset:2px;border-radius:10px}
 
 /* ---------- mainnet path strip ---------- */
 .mainnet-card .card-sub{margin-bottom:6px}
@@ -547,7 +554,7 @@ footer.site{
     <details><summary>View Raw JSON</summary><pre id="verifyOut" hidden></pre></details>
   </section>
 
-  <section class="card">
+  <section class="card" id="x402Card">
     <div class="card-head">
       <span class="card-title">x402 Payment Protocol</span>
       <span class="badge ind">HTTP 402 · CCD micropayments</span>
@@ -562,29 +569,31 @@ footer.site{
       <div class="slink" id="link34"></div>
       <div class="step" id="step4"><span class="sdisc">4</span><span class="slabel">HTTP 200 Unlocked</span></div>
     </div>
-    <div class="btn-row">
+    <div class="x402-actions">
       <button class="cta amber" id="x402Btn">1. Inspect HTTP 402 Challenge →</button>
       <button class="cta" id="x402PayBtn">2. Pay 0.1 CCD (Testnet) &amp; Unlock Evidence →</button>
     </div>
-    <details class="xmanual" id="x402Manual">
-      <summary>Pay from another wallet or CLI (paste txHash)</summary>
-      <div class="xmanual-body">
-        <div class="mrow"><span class="mk">Pay To</span><span class="mv mono"><span id="mPayTo">Inspect a challenge first</span> <button class="copy" id="mCopyPayTo" data-copy="" hidden>Copy</button></span></div>
-        <div class="mrow"><span class="mk">Amount</span><span class="mv mono">0.1 CCD</span></div>
-        <div class="mrow"><span class="mk">Exact Memo</span><span class="mv mono"><span id="mMemo">Inspect a challenge first</span> <button class="copy" id="mCopyMemo" data-copy="" hidden>Copy</button></span></div>
-        <button class="cta ghost sm" id="mFreshBtn" style="justify-self:start">Generate Fresh Challenge</button>
-        <input id="manualTxInput" class="mono" placeholder="Paste 64-char finalized Concordium txHash..." spellcheck="false">
-        <button class="cta sm" id="manualVerifyBtn" style="justify-self:start">Verify Payment &amp; Unlock →</button>
-      </div>
-    </details>
     <div id="x402Banner" class="banner" hidden></div>
     <div id="x402Panel"></div>
     <pre id="payLog" hidden></pre>
-    <details class="xmanual" id="a2aQuickstart">
-      <summary>For AI Agents &amp; Judges: Live A2A / x402 / MCP curl commands</summary>
-      <div class="xmanual-body" id="a2aBody"></div>
-    </details>
-    <details><summary>View Raw JSON</summary><pre id="x402Out" hidden></pre></details>
+    <div class="x402-drawers">
+      <details class="xmanual" id="x402Manual">
+        <summary>Pay from another wallet or CLI (paste txHash)</summary>
+        <div class="xmanual-body">
+          <div class="mrow"><span class="mk">Pay To</span><span class="mv mono"><span id="mPayTo">Inspect a challenge first</span> <button class="copy" id="mCopyPayTo" data-copy="" hidden>Copy</button></span></div>
+          <div class="mrow"><span class="mk">Amount</span><span class="mv mono">0.1 CCD</span></div>
+          <div class="mrow"><span class="mk">Exact Memo</span><span class="mv mono"><span id="mMemo">Inspect a challenge first</span> <button class="copy" id="mCopyMemo" data-copy="" hidden>Copy</button></span></div>
+          <button class="cta ghost sm" id="mFreshBtn" style="justify-self:start">Generate Fresh Challenge</button>
+          <input id="manualTxInput" class="mono" placeholder="Paste 64-char finalized Concordium txHash..." spellcheck="false">
+          <button class="cta sm" id="manualVerifyBtn" style="justify-self:start">Verify Payment &amp; Unlock →</button>
+        </div>
+      </details>
+      <details class="xmanual" id="a2aQuickstart">
+        <summary>For AI Agents &amp; Judges: Live A2A / x402 / MCP curl commands</summary>
+        <div class="xmanual-body" id="a2aBody"></div>
+      </details>
+      <details class="xmanual" id="x402RawDetails"><summary>View Raw JSON</summary><div class="xmanual-body"><pre id="x402Out" hidden></pre></div></details>
+    </div>
   </section>
 
   <section class="card">
@@ -890,6 +899,7 @@ function renderStatus(s){
   renderReceipts(s);
   renderA2AQuickstart();
   syncManualPanel();
+  if(!x402Interacted)renderDefaultX402Panel(s);
 }
 
 // ---- Audit render ----
@@ -1125,6 +1135,18 @@ function setPipe(n){
   }
 }
 let activeChallenge=null; // { challengeId, expectedMemo, payTo, expiresAt }
+let x402Interacted=false;
+function renderDefaultX402Panel(s){
+  const owner=(s&&s.ownerAccount)||'-';
+  $('x402Panel').innerHTML=
+    '<div class="xpanel"><div class="verdict"><span class="vbadge REVIEW" style="font-size:12.5px;padding:4px 12px">Paywall Active · HTTP 402</span>'+
+    '<span class="vmeta">One-time challenge-bound settlement</span></div>'+
+    '<div class="xrow">'+
+    '<span class="k">Recipient</span><span class="v mono">'+esc(owner)+(owner!=='-'?' <button class="copy" data-copy="'+esc(owner)+'">Copy</button>':'')+'</span>'+
+    '<span class="k">On-Chain Checks</span><span class="v">Finality · Recipient · Amount · CBOR Memo · Anti-Replay</span>'+
+    '<span class="k">Unlocks</span><span class="v">Verified prediction-market evidence feed (commitments only)</span>'+
+    '</div></div>';
+}
 let cdTimer=null;
 function setX402Busy(on){
   ['x402Btn','x402PayBtn','anchorBtn','manualVerifyBtn'].forEach(id=>{const el=$(id);if(el)el.disabled=!!on;});
@@ -1242,6 +1264,7 @@ function renderA2AQuickstart(){
 }
 const x402Btn=$('x402Btn'),x402PayBtn=$('x402PayBtn');
 x402Btn.addEventListener('click',async()=>{
+  x402Interacted=true;
   try{
     setX402Busy(true);
     setPipe(1);
@@ -1267,6 +1290,7 @@ $('mFreshBtn').addEventListener('click',async()=>{
   catch(e){xError('Request failed: '+(e&&e.message?e.message:e));}
 });
 $('manualVerifyBtn').addEventListener('click',async()=>{
+  x402Interacted=true;
   const tx=$('manualTxInput').value.trim();
   if(!/^[0-9a-fA-F]{64}$/.test(tx)){xError('Paste a 64-character hex transaction hash from Concordium wallet.');return;}
   try{
@@ -1290,6 +1314,7 @@ $('manualVerifyBtn').addEventListener('click',async()=>{
 let payInFlight=false;
 x402PayBtn.addEventListener('click',async()=>{
   if(payInFlight)return;
+  x402Interacted=true;
   payInFlight=true;setX402Busy(true);
   $('x402Banner').hidden=true;
   const out=$('payLog');out.hidden=false;out.textContent='';
@@ -1413,6 +1438,7 @@ $('anchorBtn').addEventListener('click',async()=>{
 // ---- boot: skeletons first, then SWR ----
 renderSkeletonChecks();
 setPipe(0);
+renderDefaultX402Panel(null);
 loadStatus();
 loadAudit();
 </script>
