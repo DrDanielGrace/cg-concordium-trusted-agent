@@ -1,5 +1,7 @@
 # CG Research Evidence Agent — Concordium Trusted Agents
 
+![OSS Club · Winter ’27](./oss-club-light.svg)
+
 **Creative Grace Studios** · Encode Club × Concordium Trusted Agents Hackathon
 
 An autonomous evidence-intelligence agent with a **verified on-chain identity**, **pay-per-call x402 CCD micropayments**, and a **tamper-evident EU AI Act audit trail** — all built natively on Concordium.
